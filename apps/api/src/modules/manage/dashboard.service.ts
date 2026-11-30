@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ROLE_PERMISSIONS, type HouseDashboardDto, type ManageHouseDto } from "@find/contracts";
 import { PrismaService } from "../../database/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
-import { toManageHouse } from "../admin/admin.service.js";
+import { HouseProfileService } from "../tenancy/house-profile.service.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
 import type { HouseSettingsDto } from "./dto.js";
 import { manageAuctionSummarySelect, ManageMapper } from "./manage.mapper.js";
@@ -13,6 +13,7 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     private readonly mapper: ManageMapper,
     private readonly audit: AuditService,
+    private readonly profiles: HouseProfileService,
   ) {}
 
   async dashboard(house: HouseContext): Promise<HouseDashboardDto> {
@@ -68,12 +69,18 @@ export class DashboardService {
   }
 
   async settings(house: HouseContext): Promise<ManageHouseDto> {
-    return toManageHouse(await this.prisma.client.auctionHouse.findUniqueOrThrow({ where: { id: house.id } }));
+    return this.profiles.get(house.id);
   }
 
   async updateSettings(house: HouseContext, actor: Actor, input: HouseSettingsDto, requestId: string | null): Promise<ManageHouseDto> {
-    const row = await this.prisma.client.auctionHouse.update({ where: { id: house.id }, data: { ...input } });
-    await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: "house.settings_updated", targetType: "auction_house", targetId: house.id, requestId, metadata: { fields: Object.keys(input) } });
-    return toManageHouse(row);
+    return this.profiles.update(house.id, input, actor.userId, requestId, "house.settings_updated");
+  }
+
+  uploadImage(house: HouseContext, actor: Actor, kind: "logo" | "cover", file: { originalname: string; buffer: Buffer; size: number; mimetype?: string } | undefined, requestId: string | null): Promise<ManageHouseDto> {
+    return this.profiles.uploadImage(house.id, kind, file, actor.userId, requestId, "house.settings");
+  }
+
+  clearImage(house: HouseContext, actor: Actor, kind: "logo" | "cover", requestId: string | null): Promise<ManageHouseDto> {
+    return this.profiles.clearImage(house.id, kind, actor.userId, requestId, "house.settings");
   }
 }

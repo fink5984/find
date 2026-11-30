@@ -11,6 +11,7 @@ import { APP_CONFIG, type AppConfig } from "../../config/app-config.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import { mailTemplates, MailService } from "../mail/mail.service.js";
+import { SettingsService } from "../settings/settings.service.js";
 
 /** Per-account brute-force protection (independent of IP-based rate limiting). */
 export const LOGIN_THROTTLE = { maxFailures: 8, windowMs: 15 * 60_000, lockMs: 15 * 60_000 } as const;
@@ -36,6 +37,7 @@ export class AuthService {
     private readonly mail: MailService,
     private readonly audit: AuditService,
     private readonly logger: JsonLogger,
+    private readonly settings: SettingsService,
   ) {
     const db = prisma.client;
     this.auth = betterAuth({
@@ -102,6 +104,10 @@ export class AuthService {
       },
       hooks: {
         before: createAuthMiddleware(async (ctx) => {
+          // Phase 04.5: public registration can be closed by a platform administrator (registration.open).
+          if (ctx.path === "/sign-up/email" && !(await this.settings.platform<boolean>("registration.open"))) {
+            throw new APIError("FORBIDDEN", { message: "REGISTRATION_CLOSED" });
+          }
           if (ctx.path !== "/sign-in/email") return;
           const email = typeof ctx.body?.email === "string" ? ctx.body.email : "";
           if (!email) return;

@@ -75,6 +75,16 @@ function assertNotHistorical(ref: { isExternalHistorical: boolean }): void {
   if (ref.isExternalHistorical) throw new ApiException(HttpStatus.CONFLICT, "HISTORICAL_AUCTION_NOT_BIDDABLE", "HISTORICAL_AUCTION_NOT_BIDDABLE");
 }
 
+/**
+ * Package 04: once a live session exists for an auction, its execution is operated only through the
+ * live studio (session lock + operator control lease); the raw engine operator endpoints refuse, so
+ * two operating paths can never race. Corrections stay available here (they take the engine locks).
+ */
+async function assertNoLiveSession(prisma: PrismaService, auctionId: string): Promise<void> {
+  const s = await prisma.client.liveSession.findUnique({ where: { auctionId }, select: { id: true } });
+  if (s) throw new ApiException(HttpStatus.CONFLICT, "CONFLICT", "USE_LIVE_STUDIO", [{ field: "auction", issue: "USE_LIVE_STUDIO" }]);
+}
+
 /** Accepted → 200 body; business rejection → error envelope (stable code) + the committed result. */
 function send<R>(res: Response, r: CommandResult<R>, requestId: string | null): R | { error: unknown; result: R } {
   if (r.replayed) res.setHeader("Idempotent-Replayed", "true");
@@ -335,6 +345,7 @@ export class ManageEngineController {
     if (!hasPermission(house.role, AUCTION_COMMAND_PERMISSION[body.command])) throw forbidden();
     const ref = await this.refs.houseAuction(house, a);
     assertNotHistorical(ref);
+    await assertNoLiveSession(this.prisma, ref.auctionId);
     return send<EngineCommandResultDto>(res, await this.engine.auctionCommand(ref, actor.userId, body.command, body.idempotencyKey, body.reason ?? null, rid), rid);
   }
 
@@ -351,6 +362,7 @@ export class ManageEngineController {
     }
     const ref = await this.refs.houseLot(house, a, n);
     assertNotHistorical(ref);
+    await assertNoLiveSession(this.prisma, ref.auctionId);
     const r = await this.engine.lotCommand(ref, actor.userId, body.command, { key: body.idempotencyKey, reason: body.reason ?? null, expectedStateVersion: body.expectedStateVersion, sellBelowReserve: override, overrideAuthorized: override, confidential: this.confidential(house) }, rid);
     return send<EngineCommandResultDto>(res, r, rid);
   }

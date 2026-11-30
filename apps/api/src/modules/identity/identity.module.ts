@@ -1,13 +1,13 @@
 import { Body, Controller, Get, Global, HttpCode, Module, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiPropertyOptional, ApiProperty, ApiTags } from "@nestjs/swagger";
-import { ROLE_PERMISSIONS, type MeDto } from "@find/contracts";
+import { PLATFORM_ROLE_PERMISSIONS, ROLE_PERMISSIONS, type MeDto } from "@find/contracts";
 import { IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 import { conflict, invalid } from "../../common/errors.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { lockBidderExclusive } from "../auction-engine/infrastructure/engine.repository.js";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthService } from "./auth.service.js";
-import { type Actor, AuthGuard, CurrentActor, HouseAccessGuard, RequestId, SessionResolver, SuperAdminGuard } from "./guards.js";
+import { type Actor, AuthGuard, CurrentActor, HouseAccessGuard, PlatformPermissionGuard, RequestId, SessionResolver, SuperAdminGuard } from "./guards.js";
 
 class UpdateMeDto {
   @ApiPropertyOptional({ maxLength: 120 })
@@ -68,6 +68,7 @@ export class MeController {
       email: user.email,
       emailVerified: user.emailVerified,
       platformRole: user.platformRole,
+      platformPermissions: [...PLATFORM_ROLE_PERMISSIONS[user.platformRole]],
       preferredLocale: user.preferredLocale,
       createdAt: user.createdAt.toISOString(),
       memberships: user.memberships.map((m) => ({ house: m.house, role: m.role, permissions: [...ROLE_PERMISSIONS[m.role]] })),
@@ -108,7 +109,7 @@ export class MeController {
 @Global()
 @Module({
   controllers: [MeController],
-  providers: [AuthService, SessionResolver, AuthGuard, SuperAdminGuard, HouseAccessGuard],
-  exports: [AuthService, SessionResolver, AuthGuard, SuperAdminGuard, HouseAccessGuard],
+  providers: [AuthService, SessionResolver, AuthGuard, SuperAdminGuard, HouseAccessGuard, PlatformPermissionGuard],
+  exports: [AuthService, SessionResolver, AuthGuard, SuperAdminGuard, HouseAccessGuard, PlatformPermissionGuard],
 })
 export class IdentityModule {}

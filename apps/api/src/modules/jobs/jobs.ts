@@ -20,6 +20,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private lastCleanup = 0;
+  /** Measured status of this instance's scheduler (Phase 04.5 system health; never fabricated). */
+  readonly status: { lastTickAt: Date | null; lastSuccessAt: Date | null; lastError: string | null } = { lastTickAt: null, lastSuccessAt: null, lastError: null };
 
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -42,6 +44,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   async tick(now = new Date()): Promise<void> {
     if (this.running) return;
     this.running = true;
+    this.status.lastTickAt = now;
     try {
       const published = await this.auctions.publishDue(now);
       if (published) this.logger.event("info", "scheduled_publication", { published });
@@ -50,7 +53,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         this.lastCleanup = now.getTime();
         await this.media.cleanup(now);
       }
+      this.status.lastSuccessAt = new Date();
+      this.status.lastError = null;
     } catch (error) {
+      this.status.lastError = (error instanceof Error ? error.message : String(error)).slice(0, 200);
       this.logger.event("error", "job_tick_failed", { error: error instanceof Error ? error.message : String(error) });
     } finally {
       this.running = false;

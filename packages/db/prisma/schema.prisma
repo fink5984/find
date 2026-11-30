@@ -105,6 +105,8 @@ enum PlatformRole {
 enum UserStatus {
   ACTIVE
   DEACTIVATED
+  /// Phase 04.5: suspended by a platform administrator (audited, reversible). Cannot sign in.
+  SUSPENDED
 
   @@map("user_status")
 }
@@ -205,6 +207,9 @@ model User {
   platformRole    PlatformRole @default(USER) @map("platform_role")
   status          UserStatus   @default(ACTIVE)
   deactivatedAt   DateTime?    @map("deactivated_at") @db.Timestamptz(3)
+  /// Phase 04.5: administrative suspension (reason is staff-only, never public).
+  suspendedAt     DateTime?    @map("suspended_at") @db.Timestamptz(3)
+  suspendedReason String?      @map("suspended_reason") @db.VarChar(500)
   preferredLocale String?      @map("preferred_locale") @db.VarChar(5)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -221,6 +226,10 @@ model User {
   exposures         BidderExposure[]
   corrections       AdministrativeCorrection[]
   awards            AuctionAward[]
+
+  liveStaffRoles       LiveSessionStaff[]
+  livePaddles          LivePaddle[]
+  livePhoneAssignments LivePhoneAssignment[]
 
   @@map("app_user")
 }
@@ -349,10 +358,18 @@ model AuctionHouse {
   lastSyncedAt         DateTime?            @map("last_synced_at") @db.Timestamptz(3)
   /// Public logo of the house (a READY media asset of this same house).
   logoAssetId          String?              @map("logo_asset_id") @db.Uuid
+  /// Phase 04.5: profile cover image (a READY media asset of this same house; composite FK).
+  coverAssetId         String?              @map("cover_asset_id") @db.Uuid
+  /// Phase 04.5: business address and public business contact (house-provided, not personal data).
+  addressLine          String?              @map("address_line") @db.VarChar(200)
+  postalCode           String?              @map("postal_code") @db.VarChar(20)
+  contactEmail         String?              @map("contact_email") @db.VarChar(254)
+  contactPhone         String?              @map("contact_phone") @db.VarChar(40)
   createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   logoAsset     MediaAsset?          @relation("HouseLogo", fields: [logoAssetId], references: [id], onDelete: Restrict)
+  coverAsset    MediaAsset?          @relation("HouseCover", fields: [coverAssetId], references: [id], onDelete: Restrict)
   auctions      Auction[]
   lots          Lot[]
   images        LotImage[]
@@ -363,6 +380,11 @@ model AuctionHouse {
   registrations BidderRegistration[]
 
   incrementSchedules BidIncrementSchedule[]
+
+  settings       HouseSetting[]
+  settingChanges SettingChange[]
+  commissions    CommissionAgreement[]
+  featuredItems  FeaturedItem[]
 
   @@unique([sourceProvider, sourceHouseId])
   @@index([publicationStatus, name])
@@ -410,16 +432,27 @@ model HouseInvitation {
 }
 
 model Category {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  slug      String   @unique @db.VarChar(80)
-  nameHe    String   @map("name_he") @db.VarChar(120)
-  nameEn    String   @map("name_en") @db.VarChar(120)
-  sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id           String   @id @default(uuid(7)) @db.Uuid
+  slug         String   @unique @db.VarChar(80)
+  nameHe       String   @map("name_he") @db.VarChar(120)
+  nameEn       String   @map("name_en") @db.VarChar(120)
+  sortOrder    Int      @default(0) @map("sort_order")
+  /// Phase 04.5: optional parent (no cycles — enforced by the API under an advisory lock + CHECK no self-parent).
+  parentId     String?  @map("parent_id") @db.Uuid
+  /// Inactive categories are hidden from public filters; their lots (incl. historical ones) keep the category.
+  isActive     Boolean  @default(true) @map("is_active")
+  /// Featured on the homepage category chips (first, in sort order).
+  isFeatured   Boolean  @default(false) @map("is_featured")
+  imageAssetId String?  @map("image_asset_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  lots Lot[]
+  parent     Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children   Category[]     @relation("CategoryTree")
+  imageAsset PlatformAsset? @relation(fields: [imageAssetId], references: [id], onDelete: Restrict)
+  lots       Lot[]
 
+  @@index([parentId])
   @@map("category")
 }
 
@@ -517,6 +550,9 @@ model Auction {
   corrections       AdministrativeCorrection[]
   awards            AuctionAward[]
 
+  liveSession   LiveSession?   @relation("LiveSessionAuction")
+  featuredItems FeaturedItem[]
+
   @@unique([houseId, slug])
   @@unique([houseId, auctionNumber])
   /// Target of composite FKs from lot, catalog_import, bidder_registration.
@@ -600,6 +636,10 @@ model Lot {
   corrections       AdministrativeCorrection[]
   awards            AuctionAward[]
 
+  liveQueueEntries     LiveQueueEntry[]
+  liveCurrentOf        LiveSession[]         @relation("LiveSessionCurrentLot")
+  livePhoneAssignments LivePhoneAssignment[]
+
   @@unique([auctionId, lotNumber])
   @@unique([auctionId, sortOrder])
   /// Target of the composite FK from lot_image(lot_id, house_id).
@@ -682,6 +722,7 @@ model MediaAsset {
   lotImages     LotImage[]
   coverAuctions Auction[]      @relation("AuctionCover")
   logoHouses    AuctionHouse[] @relation("HouseLogo")
+  coverHouses   AuctionHouse[] @relation("HouseCover")
 
   @@unique([id, houseId])
   @@index([houseId, status, createdAt])
@@ -846,6 +887,8 @@ model OutboundEmail {
   bodyText  String?     @map("body_text")
   status    EmailStatus @default(QUEUED)
   error     String?     @db.VarChar(500)
+  /// Phase 04.5: display name of the sender (house sender name within platform policy); the address is always the platform's.
+  fromName  String?     @map("from_name") @db.VarChar(120)
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   sentAt    DateTime?   @map("sent_at") @db.Timestamptz(3)
 
@@ -1285,6 +1328,8 @@ model LotBiddingState {
   outcome           LotOutcome?
   openedAt          DateTime?   @map("opened_at") @db.Timestamptz(3)
   closingStartedAt  DateTime?   @map("closing_started_at") @db.Timestamptz(3)
+  /// Package 04 live closing call while CLOSING: 1 = going once, 2 = going twice.
+  closingStage      Int         @default(0) @map("closing_stage") @db.SmallInt
   closedAt          DateTime?   @map("closed_at") @db.Timestamptz(3)
   updatedAt         DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
 
@@ -1431,4 +1476,477 @@ model AuctionAward {
   @@index([auctionId, closedAt])
   @@index([winnerBidderId])
   @@map("auction_award")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Phase 04.5 — settings, commercial configuration, website content, platform assets.
+ * Keys and value shapes are defined by the typed registry in @find/contracts (settings.ts);
+ * the API refuses any key that is not registered. Infrastructure secrets are never stored here.
+ */
+/**
+ * =====================================================================
+ */
+
+/// One platform-wide business setting (registry key). Optimistic concurrency via `version`.
+model PlatformSetting {
+  key         String   @id @db.VarChar(80)
+  value       Json
+  version     Int      @default(1)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("platform_setting")
+}
+
+/// One house-scoped setting (house defaults and platform-controlled house limits).
+model HouseSetting {
+  houseId     String   @map("house_id") @db.Uuid
+  key         String   @db.VarChar(80)
+  value       Json
+  version     Int      @default(1)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  house AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+
+  @@id([houseId, key])
+  @@map("house_setting")
+}
+
+/// Append-only version history of every setting change (platform and house).
+model SettingChange {
+  id            String   @id @db.Uuid
+  scope         String   @db.VarChar(10)
+  houseId       String?  @map("house_id") @db.Uuid
+  key           String   @db.VarChar(80)
+  /// Version written by this change (0 when the change was a reset that deleted the row).
+  version       Int
+  /// Previous stored value (null = nothing stored); omitted for REDACTED settings.
+  previousValue Json?    @map("previous_value")
+  newValue      Json?    @map("new_value")
+  isReset       Boolean  @default(false) @map("is_reset")
+  redacted      Boolean  @default(false)
+  reason        String?  @db.VarChar(500)
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  requestId     String?  @map("request_id") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  house AuctionHouse? @relation(fields: [houseId], references: [id], onDelete: Restrict)
+
+  @@index([scope, key, createdAt])
+  @@index([houseId, createdAt])
+  @@map("setting_change")
+}
+
+/// Platform commission agreement (charged to the HOUSE; distinct from the buyer's premium charged
+/// to buyers). Append-only versions; the one in force is the latest with effective_from <= now.
+/// house_id NULL = platform default. No invoices or payments are generated from it (Phase 06).
+model CommissionAgreement {
+  id              String   @id @db.Uuid
+  houseId         String?  @map("house_id") @db.Uuid
+  version         Int
+  /// Basis points (1250 = 12.50%), exact integer.
+  rateBps         Int      @map("rate_bps")
+  /// HAMMER | HAMMER_PLUS_PREMIUM
+  basis           String   @db.VarChar(30)
+  /// Currency of the minimum/fixed fees (fees apply only to sales in this currency).
+  currency        String?  @db.Char(3)
+  minimumFeeMinor BigInt?  @map("minimum_fee_minor")
+  fixedFeeMinor   BigInt?  @map("fixed_fee_minor")
+  effectiveFrom   DateTime @map("effective_from") @db.Timestamptz(3)
+  reason          String   @db.VarChar(500)
+  createdById     String?  @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  house AuctionHouse? @relation(fields: [houseId], references: [id], onDelete: Restrict)
+
+  @@index([houseId, effectiveFrom])
+  @@map("commission_agreement")
+}
+
+/// Image uploaded by platform administrators (logo, favicon, category images). Not tenant-owned.
+model PlatformAsset {
+  id               String   @id @db.Uuid
+  /// LOGO | FAVICON | CATEGORY_IMAGE
+  purpose          String   @db.VarChar(20)
+  originalFilename String   @map("original_filename") @db.VarChar(255)
+  contentType      String   @map("content_type") @db.VarChar(100)
+  byteSize         Int      @map("byte_size")
+  sha256           String   @db.Char(64)
+  originalKey      String   @map("original_key") @db.VarChar(300)
+  displayKey       String   @map("display_key") @db.VarChar(300)
+  thumbKey         String   @map("thumb_key") @db.VarChar(300)
+  width            Int
+  height           Int
+  uploadedById     String?  @map("uploaded_by_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  categories Category[]
+
+  @@index([purpose, createdAt])
+  @@map("platform_asset")
+}
+
+/// Homepage featured auction or house, with ordering, scheduling and visibility. The public API
+/// still applies the single public-visibility definition to every target.
+model FeaturedItem {
+  id          String    @id @db.Uuid
+  /// AUCTION | HOUSE
+  kind        String    @db.VarChar(10)
+  houseId     String    @map("house_id") @db.Uuid
+  auctionId   String?   @map("auction_id") @db.Uuid
+  position    Int       @default(0)
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(3)
+  isVisible   Boolean   @default(true) @map("is_visible")
+  version     Int       @default(1)
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  house   AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  auction Auction?     @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@index([kind, position])
+  @@map("featured_item")
+}
+
+/// Editable homepage copy for slots the existing layout already has (HOME_HERO), in he + en.
+model ContentBlock {
+  id          String    @id @db.Uuid
+  slot        String    @db.VarChar(30)
+  eyebrowHe   String?   @map("eyebrow_he") @db.VarChar(80)
+  eyebrowEn   String?   @map("eyebrow_en") @db.VarChar(80)
+  titleHe     String    @map("title_he") @db.VarChar(160)
+  titleEn     String    @map("title_en") @db.VarChar(160)
+  bodyHe      String?   @map("body_he") @db.VarChar(600)
+  bodyEn      String?   @map("body_en") @db.VarChar(600)
+  position    Int       @default(0)
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(3)
+  isVisible   Boolean   @default(true) @map("is_visible")
+  version     Int       @default(1)
+  createdById String?   @map("created_by_id") @db.Uuid
+  updatedById String?   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([slot, position])
+  @@map("content_block")
+}
+
+/**
+ * ============================================================================================
+ */
+/**
+ * Package 04: live auction studio (see docs/LIVE_AUCTION_ARCHITECTURE.md)
+ */
+/**
+ * The Phase 03 engine stays authoritative for prices, bids, lot states and awards. These tables
+ */
+/**
+ * hold only session orchestration, staff, queue, paddles, phone assignments and broadcasting.
+ */
+/**
+ * ============================================================================================
+ */
+
+enum LiveSessionKind {
+  PRODUCTION
+  REHEARSAL
+  SIMULATION
+
+  @@map("live_session_kind")
+}
+
+enum LivePrepStatus {
+  PREPARING
+  READY
+
+  @@map("live_prep_status")
+}
+
+enum LiveStaffRole {
+  AUCTIONEER
+  CLERK
+  SECONDARY_OPERATOR
+  SUPERVISOR
+  OBSERVER
+  BROADCASTER
+
+  @@map("live_staff_role")
+}
+
+enum LiveQueueState {
+  PENDING
+  SKIPPED
+  ACTIVE
+  DONE
+
+  @@map("live_queue_state")
+}
+
+enum LivePhoneStatus {
+  SCHEDULED
+  READY
+  CONNECTED
+  DONE
+  CANCELLED
+
+  @@map("live_phone_status")
+}
+
+enum BroadcastStatus {
+  OFFLINE
+  CONNECTING
+  LIVE
+  RECONNECTING
+  BROADCAST_PAUSED
+  BROADCAST_ENDED
+
+  @@map("broadcast_status")
+}
+
+enum BroadcastPublisherMode {
+  BROWSER
+  INGRESS
+
+  @@map("broadcast_publisher_mode")
+}
+
+model LiveSession {
+  id                     String          @id @db.Uuid
+  houseId                String          @map("house_id") @db.Uuid
+  auctionId              String          @unique @map("auction_id") @db.Uuid
+  kind                   LiveSessionKind @default(PRODUCTION)
+  /// Rehearsals run on a sandbox copy; this is the real auction they rehearse (no FK on purpose).
+  sourceAuctionId        String?         @map("source_auction_id") @db.Uuid
+  prepStatus             LivePrepStatus  @default(PREPARING) @map("prep_status")
+  currentLotId           String?         @map("current_lot_id") @db.Uuid
+  acceptancePolicy       String          @default("AUTOMATIC") @map("acceptance_policy") @db.VarChar(20)
+  autoAdvanceSeconds     Int?            @map("auto_advance_seconds")
+  broadcastFailurePolicy String          @default("CONTINUE_WITH_WARNING") @map("broadcast_failure_policy") @db.VarChar(30)
+  publicBidSources       Boolean         @default(true) @map("public_bid_sources")
+  sequence               BigInt          @default(0)
+  stateVersion           BigInt          @default(0) @map("state_version")
+  readyAt                DateTime?       @map("ready_at") @db.Timestamptz(3)
+  startedAt              DateTime?       @map("started_at") @db.Timestamptz(3)
+  pausedAt               DateTime?       @map("paused_at") @db.Timestamptz(3)
+  completedAt            DateTime?       @map("completed_at") @db.Timestamptz(3)
+  createdByUserId        String          @map("created_by_user_id") @db.Uuid
+  createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  auction    Auction @relation("LiveSessionAuction", fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  currentLot Lot?    @relation("LiveSessionCurrentLot", fields: [currentLotId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  staff      LiveSessionStaff[]
+  lease      LiveOperatorLease?
+  queue      LiveQueueEntry[]
+  paddles    LivePaddle[]
+  phones     LivePhoneAssignment[]
+  broadcasts BroadcastSession[]
+  displays   HallDisplayAccess[]
+  events     LiveSessionEvent[]
+
+  @@unique([id, houseId])
+  @@unique([auctionId, houseId])
+  @@index([houseId])
+  @@map("live_session")
+}
+
+model LiveSessionStaff {
+  sessionId        String        @map("session_id") @db.Uuid
+  houseId          String        @map("house_id") @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  role             LiveStaffRole
+  assignedByUserId String        @map("assigned_by_user_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  session LiveSession @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([sessionId, userId, role])
+  @@index([userId])
+  @@map("live_session_staff")
+}
+
+/// Persistent operator control lease (one row per session). Validated server-side inside every
+/// operator command transaction; a client-side flag is never trusted.
+model LiveOperatorLease {
+  sessionId      String    @id @map("session_id") @db.Uuid
+  houseId        String    @map("house_id") @db.Uuid
+  holderUserId   String?   @map("holder_user_id") @db.Uuid
+  holderClientId String?   @map("holder_client_id") @db.VarChar(64)
+  acquiredAt     DateTime? @map("acquired_at") @db.Timestamptz(3)
+  renewedAt      DateTime? @map("renewed_at") @db.Timestamptz(3)
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(3)
+  version        Int       @default(0)
+
+  session LiveSession @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Cascade)
+
+  @@unique([sessionId, houseId])
+  @@map("live_operator_lease")
+}
+
+/// Execution order of the session, independent of catalogue lot numbers and sort order.
+model LiveQueueEntry {
+  sessionId String         @map("session_id") @db.Uuid
+  houseId   String         @map("house_id") @db.Uuid
+  lotId     String         @map("lot_id") @db.Uuid
+  position  Int
+  state     LiveQueueState @default(PENDING)
+  updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  session LiveSession @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Cascade)
+  lot     Lot         @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@id([sessionId, lotId])
+  @@unique([sessionId, position])
+  @@map("live_queue_entry")
+}
+
+/// A physical-hall bidder: a paddle number assigned to a registered FIND user. No anonymous bidder.
+model LivePaddle {
+  id                 String    @id @db.Uuid
+  sessionId          String    @map("session_id") @db.Uuid
+  houseId            String    @map("house_id") @db.Uuid
+  paddleNumber       String    @map("paddle_number") @db.VarChar(8)
+  bidderUserId       String    @map("bidder_user_id") @db.Uuid
+  identityVerified   Boolean   @default(false) @map("identity_verified")
+  registeredByUserId String    @map("registered_by_user_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  revokedAt          DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  session LiveSession @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Restrict)
+  bidder  User        @relation(fields: [bidderUserId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@map("live_paddle")
+}
+
+/// A telephone bidder represented by a staff member on one lot.
+model LivePhoneAssignment {
+  id              String          @id @db.Uuid
+  sessionId       String          @map("session_id") @db.Uuid
+  houseId         String          @map("house_id") @db.Uuid
+  lotId           String          @map("lot_id") @db.Uuid
+  bidderUserId    String          @map("bidder_user_id") @db.Uuid
+  staffUserId     String          @map("staff_user_id") @db.Uuid
+  status          LivePhoneStatus @default(SCHEDULED)
+  createdByUserId String          @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  session LiveSession @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Restrict)
+  lot     Lot         @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  bidder  User        @relation(fields: [bidderUserId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId, lotId])
+  @@map("live_phone_assignment")
+}
+
+/// Broadcast lifecycle, persisted independently from the auction execution state.
+model BroadcastSession {
+  id              String                 @id @db.Uuid
+  sessionId       String                 @map("session_id") @db.Uuid
+  houseId         String                 @map("house_id") @db.Uuid
+  provider        String                 @db.VarChar(20)
+  roomName        String                 @unique @map("room_name") @db.VarChar(120)
+  status          BroadcastStatus        @default(OFFLINE)
+  publisherMode   BroadcastPublisherMode @default(BROWSER) @map("publisher_mode")
+  publisherUserId String?                @map("publisher_user_id") @db.Uuid
+  ingressId       String?                @map("ingress_id") @db.VarChar(80)
+  startedAt       DateTime?              @map("started_at") @db.Timestamptz(3)
+  endedAt         DateTime?              @map("ended_at") @db.Timestamptz(3)
+  lastStatusAt    DateTime               @default(now()) @map("last_status_at") @db.Timestamptz(3)
+  version         Int                    @default(0)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  session    LiveSession            @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Restrict)
+  grants     BroadcastAccessGrant[]
+  recordings BroadcastRecording[]
+
+  @@unique([id, houseId])
+  @@index([sessionId])
+  @@map("broadcast_session")
+}
+
+/// Audit of issued publisher and staff media credentials (viewer tokens are counted, not stored).
+model BroadcastAccessGrant {
+  id          String    @id @db.Uuid
+  broadcastId String    @map("broadcast_id") @db.Uuid
+  houseId     String    @map("house_id") @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  identity    String    @db.VarChar(120)
+  grantRole   String    @map("grant_role") @db.VarChar(20)
+  canPublish  Boolean   @map("can_publish")
+  issuedAt    DateTime  @default(now()) @map("issued_at") @db.Timestamptz(3)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  broadcast BroadcastSession @relation(fields: [broadcastId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@index([broadcastId, issuedAt])
+  @@map("broadcast_access_grant")
+}
+
+model BroadcastRecording {
+  id                String    @id @db.Uuid
+  broadcastId       String    @map("broadcast_id") @db.Uuid
+  houseId           String    @map("house_id") @db.Uuid
+  providerEgressId  String?   @map("provider_egress_id") @db.VarChar(80)
+  status            String    @db.VarChar(20)
+  storageRef        String?   @map("storage_ref") @db.VarChar(500)
+  requestedByUserId String    @map("requested_by_user_id") @db.Uuid
+  startedAt         DateTime? @map("started_at") @db.Timestamptz(3)
+  endedAt           DateTime? @map("ended_at") @db.Timestamptz(3)
+  retentionUntil    DateTime? @map("retention_until") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  broadcast BroadcastSession @relation(fields: [broadcastId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@index([broadcastId])
+  @@map("broadcast_recording")
+}
+
+/// Display-only access for a hall screen: a revocable secret whose SHA-256 is stored (never the secret).
+model HallDisplayAccess {
+  id              String    @id @db.Uuid
+  sessionId       String    @map("session_id") @db.Uuid
+  houseId         String    @map("house_id") @db.Uuid
+  label           String    @db.VarChar(80)
+  tokenHash       String    @unique @map("token_hash") @db.Char(64)
+  mode            String    @default("COMBINED") @db.VarChar(12)
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+  lastSeenAt      DateTime? @map("last_seen_at") @db.Timestamptz(3)
+
+  session LiveSession @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@map("hall_display_access")
+}
+
+/// Append-only session audit and notification stream (sequence contiguous per session).
+model LiveSessionEvent {
+  id          String   @id @db.Uuid
+  sessionId   String   @map("session_id") @db.Uuid
+  houseId     String   @map("house_id") @db.Uuid
+  sequence    BigInt
+  eventType   String   @map("event_type") @db.VarChar(60)
+  visibility  String   @db.VarChar(10)
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  payload     Json     @default("{}")
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  session LiveSession @relation(fields: [sessionId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@unique([sessionId, sequence])
+  @@map("live_session_event")
 }

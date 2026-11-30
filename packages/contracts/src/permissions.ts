@@ -27,6 +27,14 @@ export const PERMISSIONS = [
   "auction.rules", // create a new version of the bidding rules / increment schedules
   "auction.correct", // high-risk: administrative corrections and reserve overrides
   "bidding.confidential", // see proxy maximums and reserve state of live lots
+  // Package 04: live auction studio
+  "live.view", // open the clerk studio / auctioneer view read-only
+  "live.manage", // create and configure sessions, staff, queue, paddles, phone assignments, hall displays
+  "live.floor_bid", // enter floor (paddle) bids for registered, approved bidders
+  "live.phone_bid", // enter telephone bids for assigned, approved bidders
+  "live.broadcast", // publish audio/video and start/stop the broadcast
+  "live.ingress", // generate, read and rotate OBS ingress credentials (secrets)
+  "live.supervise", // take over operator control without a handover
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -36,8 +44,8 @@ export const ROLE_PERMISSIONS: Record<HouseRole, readonly Permission[]> = {
   OWNER: ALL,
   MANAGER: ALL,
   CATALOG_EDITOR: ["house.view", "team.view", "auction.edit", "catalog.view", "catalog.edit", "catalog.import", "media.upload", "bidders.view"],
-  AUCTIONEER: ["house.view", "team.view", "catalog.view", "bidders.view", "auction.operate", "bidding.confidential"],
-  SUPPORT: ["house.view", "team.view", "catalog.view", "bidders.view", "bidders.review"],
+  AUCTIONEER: ["house.view", "team.view", "catalog.view", "bidders.view", "auction.operate", "bidding.confidential", "live.view", "live.floor_bid", "live.phone_bid", "live.broadcast"],
+  SUPPORT: ["house.view", "team.view", "catalog.view", "bidders.view", "bidders.review", "live.view", "live.phone_bid"],
   READ_ONLY: ["house.view", "catalog.view", "bidders.view"],
 };
 

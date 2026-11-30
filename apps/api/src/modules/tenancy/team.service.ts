@@ -7,6 +7,8 @@ import { PrismaService } from "../../database/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
 import { mailTemplates, MailService } from "../mail/mail.service.js";
+import { assertStaffLimit } from "../settings/limits.js";
+import { SettingsService } from "../settings/settings.service.js";
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60_000;
 
@@ -21,6 +23,7 @@ export class TeamService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: SettingsService,
   ) {}
 
   async list(house: HouseContext, actor: Actor): Promise<{ members: MemberDto[]; invitations: InvitationDto[] }> {
@@ -44,13 +47,14 @@ export class TeamService {
     const normalized = email.trim().toLowerCase();
     const member = await this.prisma.client.houseMembership.findFirst({ where: { houseId, status: { not: "REMOVED" }, user: { email: normalized } }, select: { id: true } });
     if (member) throw conflict("ALREADY_A_MEMBER");
+    await assertStaffLimit(this.prisma.client, this.settings, houseId);
     // A new invitation replaces any pending one for the same address.
     await this.prisma.client.houseInvitation.updateMany({ where: { houseId, email: normalized, status: "PENDING" }, data: { status: "REVOKED" } });
     const token = randomBytes(32).toString("base64url");
     const inv = await this.prisma.client.houseInvitation.create({
       data: { houseId, email: normalized, role, tokenHash: hashToken(token), invitedById: actorUserId, expiresAt: new Date(Date.now() + INVITATION_TTL_MS) },
     });
-    await this.mail.send({ to: normalized, ...mailTemplates.invitation(`${this.config.publicWebUrl}/${locale}/invite/${token}`, houseName, role) });
+    await this.mail.send({ to: normalized, ...mailTemplates.invitation(`${this.config.publicWebUrl}/${locale}/invite/${token}`, houseName, role), fromName: await this.settings.senderName(houseId) });
     await this.audit.record({ actorUserId, houseId, action: "team.invited", targetType: "house_invitation", targetId: inv.id, requestId, metadata: { role } });
     return { id: inv.id, email: inv.email, role: inv.role, status: inv.status, expiresAt: inv.expiresAt.toISOString(), createdAt: inv.createdAt.toISOString() };
   }

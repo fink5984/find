@@ -40,11 +40,23 @@ export class AuditService {
     });
   }
 
-  async list(filter: { houseId?: string; action?: string; actorUserId?: string }, page: number, pageSize: number): Promise<PageDto<AuditEventDto>> {
+  async list(
+    filter: { houseId?: string; action?: string; actionPrefixes?: string[]; actorUserId?: string; involvingUserId?: string; targetType?: string; targetId?: string; from?: Date; to?: Date },
+    page: number,
+    pageSize: number,
+  ): Promise<PageDto<AuditEventDto>> {
     const where: Prisma.AuditEventWhereInput = {
       ...(filter.houseId ? { houseId: filter.houseId } : {}),
       ...(filter.action ? { action: { startsWith: filter.action } } : {}),
+      AND: [
+        ...(filter.actionPrefixes?.length ? [{ OR: filter.actionPrefixes.map((p) => ({ action: { startsWith: p } })) }] : []),
+        // Events performed by the user or targeting the user's account.
+        ...(filter.involvingUserId ? [{ OR: [{ actorUserId: filter.involvingUserId }, { targetType: "user", targetId: filter.involvingUserId }] }] : []),
+      ],
       ...(filter.actorUserId ? { actorUserId: filter.actorUserId } : {}),
+      ...(filter.targetType ? { targetType: filter.targetType } : {}),
+      ...(filter.targetId ? { targetId: filter.targetId } : {}),
+      ...(filter.from || filter.to ? { occurredAt: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lt: filter.to } : {}) } } : {}),
     };
     const [total, rows] = await this.prisma.client.$transaction([
       this.prisma.client.auditEvent.count({ where }),

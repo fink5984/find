@@ -46,6 +46,29 @@ export interface AppConfig {
   databasePoolMax: number;
   /** Package 03 auction engine. */
   engine: EngineConfig;
+  /** Package 04 live studio and media streaming. */
+  live: LiveConfig;
+}
+
+export interface LiveConfig {
+  /** "livekit" when LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are all set; otherwise "disabled". */
+  provider: "livekit" | "disabled";
+  /** Server API URL of the media server (http(s)://). Never sent to browsers. */
+  livekitUrl: string | null;
+  /** WebSocket URL browsers connect to (ws(s)://); defaults to livekitUrl with the ws scheme. */
+  livekitPublicUrl: string | null;
+  livekitApiKey: string | null;
+  /** Secret: only the API uses it (token signing, webhook verification). Never logged. */
+  livekitApiSecret: string | null;
+  /** Environment prefix of media room names, so development rooms never mix with production. */
+  roomPrefix: string;
+  leaseTtlSeconds: number;
+  viewerTokenTtlSeconds: number;
+  publisherTokenTtlSeconds: number;
+  /** OBS ingress needs the provider's ingress service (LiveKit Cloud or a self-hosted livekit/ingress). */
+  ingressEnabled: boolean;
+  /** Recording needs the provider's egress service and configured storage. */
+  recordingEnabled: boolean;
 }
 
 export interface EngineConfig {
@@ -169,6 +192,32 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     realtimeEnabled: bool(env.ENGINE_REALTIME_ENABLED, true),
   };
 
+  const lkUrl = env.LIVEKIT_URL?.trim() || null;
+  const lkKey = env.LIVEKIT_API_KEY?.trim() || null;
+  const lkSecret = env.LIVEKIT_API_SECRET?.trim() || null;
+  const lkAny = Boolean(lkUrl || lkKey || lkSecret);
+  if (lkAny && !(lkUrl && lkKey && lkSecret)) problems.push("LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set together");
+  if (lkUrl && !/^https?:\/\//.test(lkUrl)) problems.push("LIVEKIT_URL must be an http(s) URL (the server API)");
+  if (lkSecret && lkSecret.length < 32) problems.push("LIVEKIT_API_SECRET must be at least 32 characters");
+  const lkPublic = env.LIVEKIT_PUBLIC_URL?.trim() || (lkUrl ? lkUrl.replace(/^http/, "ws") : null);
+  if (lkPublic && !/^wss?:\/\//.test(lkPublic)) problems.push("LIVEKIT_PUBLIC_URL must be a ws(s) URL");
+  if (production && lkPublic && !lkPublic.startsWith("wss://")) problems.push("LIVEKIT_PUBLIC_URL must use wss:// in production");
+  const roomPrefix = env.LIVE_ROOM_PREFIX?.trim() || (production ? "prod" : nodeEnv === "test" ? "test" : "dev");
+  if (!/^[a-z0-9-]{1,20}$/.test(roomPrefix)) problems.push("LIVE_ROOM_PREFIX must match ^[a-z0-9-]{1,20}$");
+  const live: LiveConfig = {
+    provider: lkUrl && lkKey && lkSecret ? "livekit" : "disabled",
+    livekitUrl: lkUrl,
+    livekitPublicUrl: lkPublic,
+    livekitApiKey: lkKey,
+    livekitApiSecret: lkSecret,
+    roomPrefix,
+    leaseTtlSeconds: int("LIVE_LEASE_TTL_SECONDS", 30, 5, 600),
+    viewerTokenTtlSeconds: int("LIVE_VIEWER_TOKEN_TTL_SECONDS", 600, 60, 86_400),
+    publisherTokenTtlSeconds: int("LIVE_PUBLISHER_TOKEN_TTL_SECONDS", 900, 60, 86_400),
+    ingressEnabled: bool(env.LIVEKIT_INGRESS_ENABLED, false),
+    recordingEnabled: bool(env.LIVEKIT_RECORDING_ENABLED, false),
+  };
+
   if (problems.length > 0 || !nodeEnv || !logLevel) throw new ConfigError(problems);
 
   return {
@@ -190,5 +239,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     devToolsEnabled,
     databasePoolMax,
     engine,
+    live,
   };
 }

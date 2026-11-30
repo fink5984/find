@@ -11,6 +11,8 @@ import { publicAuctionWhere } from "../catalog/visibility.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
 import { lockBidderExclusive } from "../auction-engine/infrastructure/engine.repository.js";
 import { mailTemplates, MailService } from "../mail/mail.service.js";
+import { SettingsService } from "../settings/settings.service.js";
+import { JsonLogger } from "../../common/logger.js";
 import type { RegistrationDecisionDto } from "../manage/dto.js";
 
 /** Allowed source statuses per decision. */
@@ -58,6 +60,8 @@ export class ParticipationService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: SettingsService,
+    private readonly logger: JsonLogger,
   ) {}
 
   /* ---------------------------------------------------------------- */
@@ -92,6 +96,7 @@ export class ParticipationService {
       await this.audit.record({ actorUserId: actor.userId, houseId: a.houseId, action: "registration.requested", targetType: "bidder_registration", targetId: reg.id, requestId }, tx);
       return reg.id;
     });
+    await this.notifyStaff(a.houseId, a.title, actor.name);
     return this.mine(actor, id);
   }
 
@@ -220,7 +225,7 @@ export class ParticipationService {
   async decide(house: HouseContext, actor: Actor, id: string, d: RegistrationDecisionDto, requestId: string | null): Promise<RegistrationDto> {
     const reg = await this.prisma.client.bidderRegistration.findFirst({
       where: { id, houseId: house.id },
-      select: { id: true, status: true, userId: true, biddingLimitMinor: true, perLotLimitMinor: true, user: { select: { email: true } }, auction: { select: { title: true, slug: true } } },
+      select: { id: true, status: true, userId: true, biddingLimitMinor: true, perLotLimitMinor: true, user: { select: { email: true } }, auction: { select: { title: true, slug: true, currency: true } } },
     });
     if (!reg) throw notFound("Registration");
     if (reg.userId === actor.userId) throw forbidden("CANNOT_DECIDE_OWN_REGISTRATION");
@@ -230,7 +235,17 @@ export class ParticipationService {
     if (d.action === "set_limit" && d.biddingLimitMinor === undefined && d.perLotLimitMinor === undefined) throw invalid("biddingLimitMinor", "REQUIRED");
 
     const to = rule.to ?? reg.status;
-    const limit = d.biddingLimitMinor !== undefined ? (d.biddingLimitMinor === null ? null : BigInt(d.biddingLimitMinor)) : reg.biddingLimitMinor;
+    let limit = d.biddingLimitMinor !== undefined ? (d.biddingLimitMinor === null ? null : BigInt(d.biddingLimitMinor)) : reg.biddingLimitMinor;
+    // Phase 04.5 house default: an approval without an explicit limit, for a registration that has
+    // none, receives the house default bidding limit when it is configured in the auction's currency.
+    let defaultLimitApplied = false;
+    if (d.action === "approve" && d.biddingLimitMinor === undefined && limit === null) {
+      const def = await this.settings.house<{ amountMinor: string; currency: string } | null>(house.id, "bidders.defaultBiddingLimit");
+      if (def && def.currency === reg.auction.currency) {
+        limit = BigInt(def.amountMinor);
+        defaultLimitApplied = true;
+      }
+    }
     const perLot = d.perLotLimitMinor !== undefined ? (d.perLotLimitMinor === null ? null : BigInt(d.perLotLimitMinor)) : reg.perLotLimitMinor;
     await this.prisma.client.$transaction(async (tx) => {
       // Package 03: serialises with bid commands evaluating this bidder (fair exclusive lock), so a
@@ -249,15 +264,35 @@ export class ParticipationService {
         },
       });
       await tx.bidderRegistrationEvent.create({ data: { registrationId: reg.id, houseId: house.id, actorUserId: actor.userId, fromStatus: reg.status, toStatus: to, biddingLimitMinor: limit, perLotLimitMinor: perLot, note: d.staffMessage ?? null } });
-      await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: `registration.${d.action}`, targetType: "bidder_registration", targetId: reg.id, requestId, metadata: { from: reg.status, to, limitChanged: limit !== reg.biddingLimitMinor, perLotLimitChanged: perLot !== reg.perLotLimitMinor } }, tx);
+      await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: `registration.${d.action}`, targetType: "bidder_registration", targetId: reg.id, requestId, metadata: { from: reg.status, to, limitChanged: limit !== reg.biddingLimitMinor, perLotLimitChanged: perLot !== reg.perLotLimitMinor, defaultLimitApplied } }, tx);
     });
-    if (to !== reg.status) {
+    // Phase 04.5: the house can turn bidder decision emails off (notifications.bidderRegistrationUpdates).
+    if (to !== reg.status && (await this.settings.house<boolean>(house.id, "notifications.bidderRegistrationUpdates"))) {
       const [he, en] = STATUS_TEXT[to];
+      const fromName = await this.settings.senderName(house.id);
       await this.mail
-        .send({ to: reg.user.email, ...mailTemplates.registrationUpdate(reg.auction.title, he, en, `${this.config.publicWebUrl}/he/account/registrations`, to === "INFO_REQUESTED" || to === "DECLINED" ? (d.staffMessage ?? null) : null) })
+        .send({ to: reg.user.email, ...mailTemplates.registrationUpdate(reg.auction.title, he, en, `${this.config.publicWebUrl}/he/account/registrations`, to === "INFO_REQUESTED" || to === "DECLINED" ? (d.staffMessage ?? null) : null), fromName })
         .catch(() => undefined);
     }
     return this.get(house, reg.id);
+  }
+
+  /**
+   * Phase 04.5: optional staff notification of a new registration request, sent to the house's
+   * configured notification address. Failures never affect the registration itself.
+   */
+  private async notifyStaff(houseId: string, auctionTitle: string, bidderName: string): Promise<void> {
+    try {
+      const eff = await this.settings.houseEffective(houseId);
+      const enabled = eff.get("notifications.staffOnNewRegistration")!.value === true;
+      const to = eff.get("notifications.staffEmail")!.value as string | null;
+      if (!enabled || !to) return;
+      const house = await this.prisma.client.auctionHouse.findUniqueOrThrow({ where: { id: houseId }, select: { slug: true } });
+      const fromName = eff.get("notifications.senderName")!.value as string | null;
+      await this.mail.send({ to, ...mailTemplates.staffRegistrationReceived(auctionTitle, bidderName, `${this.config.publicWebUrl}/he/manage/${house.slug}/bidders`), fromName });
+    } catch (error) {
+      this.logger.event("warn", "staff_notification_failed", { error: error instanceof Error ? error.message : String(error) });
+    }
   }
 
   /**

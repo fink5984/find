@@ -9,6 +9,8 @@ import { lockForCatalogEdit } from "../auction-engine/infrastructure/engine.repo
 import { escapeLike } from "../catalog/visibility.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
 import { MediaService } from "../media/media.service.js";
+import { assertLotLimit } from "../settings/limits.js";
+import { SettingsService } from "../settings/settings.service.js";
 import type { BulkLotDto, LotInputDto, LotListQueryDto, LotPatchDto } from "./dto.js";
 import { manageLotSelect, ManageMapper } from "./manage.mapper.js";
 
@@ -26,7 +28,13 @@ export class ManageLotsService {
     private readonly mapper: ManageMapper,
     private readonly audit: AuditService,
     private readonly media: MediaService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /** Platform-controlled house limit (Phase 04.5): maximum lots in one auction. */
+  private async assertLotLimit(houseId: string, auctionId: string, adding: number): Promise<void> {
+    await assertLotLimit(this.prisma.client, this.settings, houseId, auctionId, adding);
+  }
 
   /** Resolves an auction strictly inside the house; editing is refused for closed-out auctions. */
   private async auction(house: HouseContext, slug: string, forEdit: boolean) {
@@ -92,6 +100,7 @@ export class ManageLotsService {
     const high = big(input.estimateHighMinor) ?? null;
     this.checkEstimates(low, high);
     const categoryId = await this.categoryId(input.categorySlug);
+    await this.assertLotLimit(house.id, a.id, 1);
     const last = await this.prisma.client.lot.findFirst({ where: { auctionId: a.id }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     try {
       const row = await this.prisma.client.lot.create({
@@ -204,6 +213,7 @@ export class ManageLotsService {
     const candidates = [...letters].map((l) => base + l).concat([...letters].flatMap((x) => [...letters].map((y) => base + x + y)));
     const lotNumber = candidates.find((c) => !taken.has(c) && c.length <= 8);
     if (!lotNumber) throw conflict("NO_FREE_LOT_NUMBER");
+    await this.assertLotLimit(house.id, a.id, 1);
     const row = await this.prisma.client.$transaction(async (tx) => {
       // Insert right after the source in catalogue order.
       await tx.lot.updateMany({ where: { auctionId: a.id, sortOrder: { gt: src.sortOrder } }, data: { sortOrder: { increment: 1_000_000 } } });

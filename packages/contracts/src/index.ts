@@ -15,6 +15,9 @@ export * from "./query.js";
 export * from "./permissions.js";
 export * from "./manage.js";
 export * from "./bidding.js";
+export * from "./live.js";
+export * from "./settings.js";
+export * from "./admin.js";
 
 import type { BiddingErrorCode } from "./bidding.js";
 
@@ -112,6 +115,8 @@ export interface HouseDetailDto extends HouseSummaryDto {
   websiteUrl: string | null;
   /** IANA timezone used to display this house's schedules. */
   timezone: string;
+  /** Phase 04.5: optional cover image of the house profile. */
+  cover?: ImageDto | null;
 }
 
 export interface HouseRefDto {

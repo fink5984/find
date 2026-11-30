@@ -40,6 +40,9 @@ export const BIDDING_ERROR_CODES = [
   "INSTRUCTION_CHANGE_NOT_ALLOWED",
   "RULES_LOCKED",
   "ENGINE_NOT_INITIALIZED",
+  // Package 04: live studio (recorded durably like every engine rejection).
+  "OPERATOR_CONTROL_REQUIRED",
+  "LIVE_SESSION_NOT_ACTIVE",
 ] as const;
 export type BiddingErrorCode = (typeof BIDDING_ERROR_CODES)[number];
 
@@ -66,7 +69,7 @@ export type ReserveStatus = "NO_RESERVE" | "MET" | "NOT_MET";
 export const AUCTION_ENGINE_COMMANDS = ["ENABLE_PRE_BIDDING", "START", "PAUSE", "RESUME", "COMPLETE", "CANCEL"] as const;
 export type AuctionEngineCommand = (typeof AUCTION_ENGINE_COMMANDS)[number];
 
-export const LOT_ENGINE_COMMANDS = ["OPEN", "PAUSE", "RESUME", "BEGIN_CLOSING", "CLOSE", "PASS", "WITHDRAW", "CANCEL", "REOPEN"] as const;
+export const LOT_ENGINE_COMMANDS = ["OPEN", "PAUSE", "RESUME", "BEGIN_CLOSING", "GOING_TWICE", "CLOSE", "PASS", "WITHDRAW", "CANCEL", "REOPEN"] as const;
 export type LotEngineCommand = (typeof LOT_ENGINE_COMMANDS)[number];
 
 export const CORRECTION_TYPES = ["VOID_BID", "VOID_AWARD"] as const;
@@ -173,6 +176,8 @@ export interface LotBiddingSnapshotDto {
   outcome: LotOutcome | null;
   /** Hammer price of a lot sold by the FIND engine. */
   hammerPrice: MoneyDto | null;
+  /** Live closing call while CLOSING: 1 = going once, 2 = going twice; 0 when not closing. */
+  closingStage: number;
   /** Last public event sequence of this lot (for gap detection). */
   sequence: number;
   /** Monotonic state version (for stale-state detection; never decreases). */

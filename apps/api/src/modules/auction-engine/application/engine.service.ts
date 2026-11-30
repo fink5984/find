@@ -34,6 +34,18 @@ export interface AuctionRef {
   auctionId: string;
 }
 
+/**
+ * Optional steps run INSIDE the engine command's transaction (package 04 live studio):
+ * `before` runs first, before the engine's own locks, so a live session row lock taken there
+ * keeps one global order (session, auction, execution, lot, bidders); `after` runs once the
+ * plan is persisted (session pointer and queue updates commit atomically with the engine change).
+ * A Rejection thrown by either is recorded durably like any engine rejection.
+ */
+export interface EngineHooks {
+  before?: (tx: Tx) => Promise<void>;
+  after?: (tx: Tx, info: { commandId: string; lotStatus: string | null }) => Promise<void>;
+}
+
 const NOT_ELIGIBLE: Eligibility = { eligible: false, code: "BIDDER_NOT_APPROVED", issue: "UNKNOWN_BIDDER", aggregateLimit: null, perLotLimit: null };
 
 @Injectable()
@@ -128,26 +140,30 @@ export class AuctionEngineService {
     correlationId: string | null,
     expectedStateVersion: number | undefined,
     act: (engine: LotEngine, other: bigint) => void,
+    opts: { bidderId?: string; hooks?: EngineHooks } = {},
   ): Promise<CommandResult<BidCommandResultDto>> {
+    const bidderId = opts.bidderId ?? actorUserId;
     const result = await this.processor.run<BidCommandResultDto>(
       { houseId: ref.houseId, auctionId: ref.auctionId, lotId: ref.lotId, actorUserId, commandType, idempotencyKey: key, payload, correlationId },
       async (tx, cmd) => {
+        await opts.hooks?.before?.(tx);
         const { exec, rules, snap } = await this.openLot(tx, ref, "SHARE", true);
         if (typeof payload.currency === "string") assertCurrency(payload.currency, rules.currency);
         if (expectedStateVersion !== undefined && BigInt(expectedStateVersion) !== snap.stateVersion) reject("STALE_STATE", "STALE_STATE");
-        const elig = await this.eligibility(tx, ref.auctionId, rules, [actorUserId, snap.leaderBidderId, ...snap.instructions.map((i) => i.bidderId)]);
+        const elig = await this.eligibility(tx, ref.auctionId, rules, [bidderId, snap.leaderBidderId, ...snap.instructions.map((i) => i.bidderId)]);
         let other = 0n;
         if (commandType !== "CANCEL_MAX_BID") {
-          await lockExposures(tx, ref.auctionId, ref.houseId, [actorUserId]);
-          other = await commitment(tx, ref.auctionId, actorUserId, ref.lotId);
+          await lockExposures(tx, ref.auctionId, ref.houseId, [bidderId]);
+          other = await commitment(tx, ref.auctionId, bidderId, ref.lotId);
         }
         const engine = new LotEngine(snap, rules, { now: exec.now, newId: uuidv7, eligibility: elig });
         act(engine, other);
         const out = engine.result();
         await this.persist(tx, cmd, exec, out, actorUserId);
-        return this.bidderResult(tx, cmd, ref, actorUserId, "ACCEPTED", null, { snap: out.state, rules, now: exec.now });
+        await opts.hooks?.after?.(tx, { commandId: cmd.id, lotStatus: out.state.status });
+        return this.bidderResult(tx, cmd, ref, bidderId, "ACCEPTED", null, { snap: out.state, rules, now: exec.now });
       },
-      (tx, rejection, cmd) => this.bidderResult(tx, cmd, ref, actorUserId, "REJECTED", rejection.code),
+      (tx, rejection, cmd) => this.bidderResult(tx, cmd, ref, bidderId, "REJECTED", rejection.code),
     );
     return this.withReplay(result);
   }
@@ -166,6 +182,27 @@ export class AuctionEngineService {
     const amount = this.shape(() => parsePositiveMinor(input.amountMinor, "amountMinor"));
     return this.bidderCommand(ref, actorUserId, "PLACE_BID", input.idempotencyKey, { amountMinor: amount.toString(), currency: input.currency, source }, correlationId, input.expectedStateVersion, (engine, other) =>
       engine.placeDirectBid({ bidderId: actorUserId, amount, source, otherLotsCommitment: other }),
+    );
+  }
+
+  /**
+   * Package 04: a direct bid entered by authorised staff for a registered, approved bidder (FLOOR
+   * paddle or TELEPHONE). Same engine path, locks and limits as an online bid. The command's actor
+   * is the staff member (audit and idempotency scope); the bid's bidder is the represented user.
+   * There is no anonymous or synthetic bidder.
+   */
+  placeBidFor(ref: LotRef, staffUserId: string, bidderId: string, source: "FLOOR" | "TELEPHONE", input: { amountMinor: string; currency: string; idempotencyKey: string; expectedStateVersion?: number }, correlationId: string | null, hooks?: EngineHooks): Promise<CommandResult<BidCommandResultDto>> {
+    const amount = this.shape(() => parsePositiveMinor(input.amountMinor, "amountMinor"));
+    return this.bidderCommand(
+      ref,
+      staffUserId,
+      "PLACE_BID",
+      input.idempotencyKey,
+      { amountMinor: amount.toString(), currency: input.currency, source, bidderId },
+      correlationId,
+      input.expectedStateVersion,
+      (engine, other) => engine.placeDirectBid({ bidderId, amount, source, otherLotsCommitment: other }),
+      { bidderId, hooks },
     );
   }
 
@@ -192,10 +229,11 @@ export class AuctionEngineService {
   /* Operator: auction transitions                                       */
   /* ================================================================== */
 
-  async auctionCommand(ref: AuctionRef, actorUserId: string, command: AuctionEngineCommand, key: string, reason: string | null, correlationId: string | null): Promise<CommandResult<EngineCommandResultDto>> {
+  async auctionCommand(ref: AuctionRef, actorUserId: string, command: AuctionEngineCommand, key: string, reason: string | null, correlationId: string | null, hooks?: EngineHooks): Promise<CommandResult<EngineCommandResultDto>> {
     return this.processor.run<EngineCommandResultDto>(
       { houseId: ref.houseId, auctionId: ref.auctionId, lotId: null, actorUserId, commandType: `AUCTION_${command}`, idempotencyKey: key, payload: { reason }, correlationId },
       async (tx, cmd) => {
+        await hooks?.before?.(tx);
         await lockAuction(tx, ref.auctionId, "UPDATE"); // before lazy initialisation (no double init)
         if (command === "ENABLE_PRE_BIDDING" || command === "START" || command === "CANCEL") await this.rules.ensureInitialized(tx, ref.auctionId);
         const exec = await lockExecution(tx, ref.auctionId, "UPDATE");
@@ -227,6 +265,7 @@ export class AuctionEngineService {
         const type = { ENABLE_PRE_BIDDING: "AuctionPreBiddingOpened", START: "AuctionStarted", PAUSE: "AuctionPaused", RESUME: "AuctionResumed", COMPLETE: "AuctionCompleted", CANCEL: "AuctionCancelled" }[command];
         await this.rules.appendAuctionEvent(tx, exec, { type, visibility: "PUBLIC", publicPayload: { status: to }, privatePayload: { from, reason } }, { actorUserId, correlationId, commandId: cmd.id });
         cmd.wroteEvents = true;
+        await hooks?.after?.(tx, { commandId: cmd.id, lotStatus: null });
         return { commandId: cmd.id, commandType: cmd.spec.commandType, outcome: "ACCEPTED", code: null, replayed: false, runState: to, lot: null };
       },
       async (tx, rejection, cmd) => {
@@ -244,7 +283,7 @@ export class AuctionEngineService {
     ref: LotRef,
     actorUserId: string,
     command: LotEngineCommand,
-    opts: { key: string; reason: string | null; expectedStateVersion?: number; sellBelowReserve?: boolean; overrideAuthorized?: boolean; confidential?: boolean },
+    opts: { key: string; reason: string | null; expectedStateVersion?: number; sellBelowReserve?: boolean; overrideAuthorized?: boolean; confidential?: boolean; requireClosingStage?: number; hooks?: EngineHooks },
     correlationId: string | null,
   ): Promise<CommandResult<EngineCommandResultDto>> {
     return this.processor.run<EngineCommandResultDto>(
@@ -253,10 +292,13 @@ export class AuctionEngineService {
         // A LIVE sale permits at most one open lot: OPEN/REOPEN serialise on the auction row
         // (FOR UPDATE). The format never changes during execution, so it is read without a lock —
         // taking SHARE first and upgrading would deadlock two concurrent opens.
+        await opts.hooks?.before?.(tx);
         const fmt = await tx.$queryRaw<{ format: string }[]>`SELECT format::text AS format FROM auction WHERE id = ${ref.auctionId}::uuid`;
         const serialize = fmt[0]?.format === "LIVE" && (command === "OPEN" || command === "REOPEN");
         const { exec, rules, snap } = await this.openLot(tx, ref, serialize ? "UPDATE" : "SHARE", false);
         if (opts.expectedStateVersion !== undefined && BigInt(opts.expectedStateVersion) !== snap.stateVersion) reject("STALE_STATE", "STALE_STATE");
+        // Live hammer safeguard: a sale is confirmed only from the closing call the operator saw.
+        if (opts.requireClosingStage !== undefined && (snap.status !== "CLOSING" || snap.closingStage < opts.requireClosingStage)) reject("INVALID_STATE_TRANSITION", "CLOSING_CALL_REQUIRED");
         if (serialize) {
           const open = await tx.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM lot WHERE auction_id = ${ref.auctionId}::uuid AND id <> ${ref.lotId}::uuid AND status IN ('OPEN', 'PAUSED', 'CLOSING')`;
           if ((open[0]?.n ?? 0n) > 0n) reject("INVALID_STATE_TRANSITION", "LIVE_SALE_HAS_OPEN_LOT");
@@ -273,6 +315,7 @@ export class AuctionEngineService {
           });
         }
         await this.postCheckLimits(tx, ref, rules, out, elig, null);
+        await opts.hooks?.after?.(tx, { commandId: cmd.id, lotStatus: out.state.status });
         return { commandId: cmd.id, commandType: cmd.spec.commandType, outcome: "ACCEPTED", code: null, replayed: false, runState: exec.runState, lot: await this.manageLot(tx, ref, Boolean(opts.confidential)) };
       },
       async (tx, rejection, cmd) => ({ commandId: cmd.id, commandType: cmd.spec.commandType, outcome: "REJECTED", code: rejection.code, replayed: false, runState: (await tx.auction.findUniqueOrThrow({ where: { id: ref.auctionId }, select: { runState: true } })).runState, lot: await this.manageLot(tx, ref, Boolean(opts.confidential)) }),

@@ -50,6 +50,8 @@ export interface LotSnapshot {
   stateVersion: bigint;
   reserveMet: boolean;
   outcome: LotOutcome | null;
+  /** Live closing call while CLOSING: 1 = going once, 2 = going twice; 0 otherwise. */
+  closingStage: number;
   /** ACTIVE instructions only. */
   instructions: InstructionState[];
 }
@@ -119,6 +121,7 @@ export interface PublicLotView {
   reserveStatus: ReserveStatus | null;
   outcome: LotOutcome | null;
   hammerPrice: MoneyDto | null;
+  closingStage: number;
 }
 
 export interface EngineResult {
@@ -191,6 +194,7 @@ export class LotEngine {
       reserveStatus: publicReserveStatus(this.rules.reserveVisibility, this.s.reserveMinor, this.s.currentPriceMinor),
       outcome: this.s.outcome === "RESERVE_NOT_MET" && this.rules.reserveVisibility === "HIDDEN" ? "UNSOLD" : this.s.outcome,
       hammerPrice: this.s.status === "SOLD" && this.s.currentPriceMinor !== null ? money(this.s.currentPriceMinor, c) : null,
+      closingStage: this.s.status === "CLOSING" ? this.s.closingStage : 0,
     };
   }
 
@@ -330,6 +334,8 @@ export class LotEngine {
   transition(command: LotEngineCommand, opts: { sellBelowReserve?: boolean; overrideAuthorized?: boolean; reason?: string | null } = {}): { outcome: LotOutcome | null } {
     const to = assertLotTransition(command, this.s.status, this.s.auctionState);
     const reason = opts.reason ?? null;
+    // Any transition other than the closing calls themselves ends the closing call.
+    if (command !== "BEGIN_CLOSING" && command !== "GOING_TWICE") this.s.closingStage = 0;
     switch (command) {
       case "OPEN": {
         this.s.status = "OPEN";
@@ -350,8 +356,15 @@ export class LotEngine {
         this.emit("LotResumed", "PUBLIC", null, {}, { reason });
         return { outcome: null };
       case "BEGIN_CLOSING":
+        // "Going once". The closing call is authoritative state, never a client animation.
         this.s.status = "CLOSING";
-        this.emit("LotClosingStarted", "PUBLIC", null, {}, { reason });
+        this.s.closingStage = 1;
+        this.emit("LotClosingStarted", "PUBLIC", null, { stage: 1 }, { reason });
+        return { outcome: null };
+      case "GOING_TWICE":
+        if (this.s.closingStage !== 1) reject("INVALID_STATE_TRANSITION", `LOT_CLOSING_STAGE_${this.s.closingStage}_GOING_TWICE`);
+        this.s.closingStage = 2;
+        this.emit("LotClosingAdvanced", "PUBLIC", null, { stage: 2 }, { reason });
         return { outcome: null };
       case "CLOSE":
         return this.close(Boolean(opts.sellBelowReserve), Boolean(opts.overrideAuthorized), reason);
@@ -551,6 +564,14 @@ export class LotEngine {
   }
 
   private recordBid(b: { bidderId: string; amount: bigint; type: "DIRECT" | "AUTOMATIC"; source: BidSource; instructionId: string | null }): NewBid {
+    if (this.s.status === "CLOSING") {
+      // A bid accepted before authoritative closure interrupts the closing call: the lot returns
+      // to open bidding and the auctioneer must call it again (package 04, BIDDING_RULES.md).
+      this.s.status = "OPEN";
+      const stage = this.s.closingStage;
+      this.s.closingStage = 0;
+      this.emit("LotClosingInterrupted", "PUBLIC", null, { interruptedStage: stage }, {});
+    }
     const id = this.ctx.newId();
     this.s.currentPriceMinor = b.amount;
     this.s.leaderBidderId = b.bidderId;

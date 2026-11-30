@@ -30,6 +30,8 @@ export function originCheck(allowed: string[]) {
   const origins = new Set(allowed);
   return (req: Request, res: Response, next: NextFunction): void => {
     if (SAFE_METHODS.has(req.method) || req.path.startsWith(`/${API_PREFIX}/media/local-upload/`)) return next();
+    // Media provider webhooks are server-to-server and authorised by their signed JWT instead.
+    if (req.path === `/${API_PREFIX}/live/webhooks/livekit`) return next();
     const origin = req.header("origin") ?? (req.header("referer") ? safeOrigin(req.header("referer")!) : null);
     if (origin && origins.has(origin)) return next();
     res.status(403).json({ error: { code: "FORBIDDEN", message: "CSRF_ORIGIN_REJECTED", requestId: (req as Request & { requestId?: string }).requestId } });
@@ -76,6 +78,9 @@ export async function createApp(config: AppConfig, logger = new JsonLogger(confi
 
   // 2) Signed direct uploads for the local storage driver: raw body with a hard size cap.
   server.use(`/${API_PREFIX}/media/local-upload`, express.raw({ type: () => true, limit: MEDIA_LIMITS.maxZipBytes }));
+
+  // 2b) Media provider webhooks: raw body (the signature covers the exact bytes).
+  server.use(`/${API_PREFIX}/live/webhooks/livekit`, express.raw({ type: () => true, limit: "256kb" }));
 
   // 3) JSON for everything else (multipart is handled per-route by multer).
   server.use(express.json({ limit: "2mb" }));

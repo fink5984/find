@@ -78,9 +78,9 @@ export class AuctionInputDto {
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(250) subtitle?: string | null;
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(20000) description?: string | null;
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsUUID() coverAssetId?: string | null;
-  @ApiProperty({ enum: AUCTION_FORMATS }) @IsIn(AUCTION_FORMATS) format: AuctionFormat;
-  @ApiProperty({ enum: SUPPORTED_CURRENCIES }) @IsIn(SUPPORTED_CURRENCIES) currency: string;
-  @ApiProperty({ example: "Asia/Jerusalem" }) @IsTimeZone() timezone: string;
+  @ApiPropertyOptional({ enum: AUCTION_FORMATS, description: "Defaults to the house default format" }) @IsOptional() @IsIn(AUCTION_FORMATS) format?: AuctionFormat;
+  @ApiPropertyOptional({ enum: SUPPORTED_CURRENCIES, description: "Defaults to the house currency" }) @IsOptional() @IsIn(SUPPORTED_CURRENCIES) currency?: string;
+  @ApiPropertyOptional({ example: "Asia/Jerusalem", description: "Defaults to the house timezone" }) @IsOptional() @IsTimeZone() timezone?: string;
   @ApiProperty() @IsISO8601({ strict: true }) startsAt: string;
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsISO8601({ strict: true }) endsAt?: string | null;
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsISO8601({ strict: true }) previewStartsAt?: string | null;
@@ -258,6 +258,13 @@ export class HouseSettingsDto {
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @Matches(/^https:\/\/[^\s]{3,290}$/) websiteUrl?: string | null;
   @ApiPropertyOptional({ enum: SUPPORTED_CURRENCIES }) @IsOptional() @IsIn(SUPPORTED_CURRENCIES) defaultCurrency?: string;
   @ApiPropertyOptional({ enum: ["DRAFT", "PUBLISHED"] }) @IsOptional() @IsIn(["DRAFT", "PUBLISHED"]) publicationStatus?: "DRAFT" | "PUBLISHED";
+  /* Phase 04.5 profile fields */
+  @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(200) addressLine?: string | null;
+  @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @Matches(/^[A-Za-z0-9 -]{2,20}$/) postalCode?: string | null;
+  @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsEmail() @MaxLength(254) contactEmail?: string | null;
+  @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @Matches(/^\+?[0-9][0-9 ()-]{5,38}$/) contactPhone?: string | null;
+  @ApiPropertyOptional({ description: "READY media asset of this house, or null" }) @IsOptional() @Transform(emptyToNull) @IsUUID() logoAssetId?: string | null;
+  @ApiPropertyOptional({ description: "READY media asset of this house, or null" }) @IsOptional() @Transform(emptyToNull) @IsUUID() coverAssetId?: string | null;
 }
 
 /* --------------------------- registrations ------------------------- */

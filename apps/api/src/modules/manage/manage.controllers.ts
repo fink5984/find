@@ -1,9 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, type PipeTransform, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { IMPORT_LIMITS, type HouseDashboardDto, type ImportPreviewDto, type ImportSummaryDto, type ImportUploadDto, type ManageAuctionDto, type ManageAuctionSummaryDto, type ManageHouseDto, type ManageLotDto, type PageDto, type PublicationCheckDto, type PublicationEventDto } from "@find/contracts";
+import { IMPORT_LIMITS, MEDIA_LIMITS, type HouseDashboardDto, type ImportPreviewDto, type ImportSummaryDto, type ImportUploadDto, type ManageAuctionDto, type ManageAuctionSummaryDto, type ManageHouseDto, type ManageLotDto, type PageDto, type PublicationCheckDto, type PublicationEventDto } from "@find/contracts";
 import type { Response } from "express";
-import { IsObject } from "class-validator";
+import { IsObject, IsOptional, IsString, Matches } from "class-validator";
+import { notFound } from "../../common/errors.js";
+import { ApiPropertyOptional } from "@nestjs/swagger";
 import { AuctionSlugPipe } from "../../common/params.js";
 import { PageQueryDto } from "../../common/pagination.js";
 import { AuditService } from "../audit/audit.service.js";
@@ -44,6 +46,21 @@ class ImportMappingBody extends ImportMappingDto {
 
 const UUID = new ParseUUIDPipe({ version: undefined, errorHttpStatusCode: 404 });
 
+class ActivityQuery extends PageQueryDto {
+  @ApiPropertyOptional({ description: "Action prefix, e.g. 'settings.' or 'auction.'" }) @IsOptional() @IsString() @Matches(/^[a-z_.]{1,80}$/) action?: string;
+}
+
+type UploadedImage = { originalname: string; buffer: Buffer; size: number; mimetype?: string } | undefined;
+const IMAGE_UPLOAD = FileInterceptor("file", { limits: { fileSize: MEDIA_LIMITS.maxImageBytes, files: 1 } });
+
+/** Path segment "logo" | "cover"; anything else is an unknown route (404). */
+class ImageKindPipe implements PipeTransform<string, "logo" | "cover"> {
+  transform(value: string): "logo" | "cover" {
+    if (value !== "logo" && value !== "cover") throw notFound("Route");
+    return value;
+  }
+}
+
 @ApiTags("workspace")
 @Controller("manage/houses/:houseSlug")
 @UseGuards(HouseAccessGuard)
@@ -72,10 +89,26 @@ export class WorkspaceController {
     return this.dashboard.updateSettings(house, actor, body, rid);
   }
 
+  @Post("settings/:kind")
+  @HttpCode(200)
+  @RequirePermission("house.settings")
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "Upload and set the house logo or cover image (kind = logo | cover)" })
+  @UseInterceptors(IMAGE_UPLOAD)
+  uploadImage(@CurrentHouse() house: HouseContext, @CurrentActor() actor: Actor, @Param("kind", ImageKindPipe) kind: "logo" | "cover", @UploadedFile() file: UploadedImage, @RequestId() rid: string | null): Promise<ManageHouseDto> {
+    return this.dashboard.uploadImage(house, actor, kind, file, rid);
+  }
+
+  @Delete("settings/:kind")
+  @RequirePermission("house.settings")
+  clearImage(@CurrentHouse() house: HouseContext, @CurrentActor() actor: Actor, @Param("kind", ImageKindPipe) kind: "logo" | "cover", @RequestId() rid: string | null): Promise<ManageHouseDto> {
+    return this.dashboard.clearImage(house, actor, kind, rid);
+  }
+
   @Get("audit")
   @RequirePermission("audit.view")
-  getAudit(@CurrentHouse() house: HouseContext, @Query() q: PageQueryDto) {
-    return this.audit.list({ houseId: house.id }, q.page, q.pageSize);
+  getAudit(@CurrentHouse() house: HouseContext, @Query() q: ActivityQuery) {
+    return this.audit.list({ houseId: house.id, action: q.action }, q.page, q.pageSize);
   }
 }
 

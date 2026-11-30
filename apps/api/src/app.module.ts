@@ -11,10 +11,12 @@ import { CatalogModule } from "./modules/catalog/catalog.module.js";
 import { HealthModule } from "./modules/health/health.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
 import { JobsModule } from "./modules/jobs/jobs.js";
+import { LiveModule } from "./modules/live/live.module.js";
 import { MailModule } from "./modules/mail/mail.service.js";
 import { ManageModule } from "./modules/manage/manage.module.js";
 import { MediaModule } from "./modules/media/media.module.js";
 import { ParticipationModule } from "./modules/participation/participation.module.js";
+import { SettingsModule } from "./modules/settings/settings.controllers.js";
 import { TenancyModule } from "./modules/tenancy/houses.js";
 
 /**
@@ -23,6 +25,8 @@ import { TenancyModule } from "./modules/tenancy/houses.js";
  *  Domains:  tenancy (houses, team, invitations), catalog (public read side), media,
  *            manage (house workspace), participation (bidder approvals), admin (platform).
  *  Package 03: auction-engine (bidding rules, commands, events/outbox, realtime fan-out).
+ *  Phase 04.5: settings (typed registry, platform → house inheritance), platform administration
+ *            (overview, users, categories, pricing, content, integrations), house reporting.
  * Live room, timed scheduling and settlement arrive as separate modules in later packages.
  */
 @Module({})
@@ -38,6 +42,7 @@ export class AppModule {
         }),
         DatabaseModule,
         AuditModule,
+        SettingsModule,
         MailModule,
         IdentityModule,
         MediaModule,
@@ -47,6 +52,7 @@ export class AppModule {
         ManageModule,
         AdminModule,
         AuctionEngineModule,
+        LiveModule,
         JobsModule,
         HealthModule,
       ],

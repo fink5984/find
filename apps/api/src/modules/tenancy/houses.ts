@@ -10,6 +10,7 @@ import { ApiErrorSchema, HouseDetailSchema, HousePageSchema } from "../../openap
 import { CatalogMapper } from "../catalog/catalog.mapper.js";
 import { CatalogModule } from "../catalog/catalog.module.js";
 import { publicAuctionWhere, publicHouseWhere } from "../catalog/visibility.js";
+import { HouseProfileService } from "./house-profile.service.js";
 import { TeamService } from "./team.service.js";
 
 /**
@@ -104,7 +105,7 @@ export class HousesController {
 @Module({
   imports: [CatalogModule],
   controllers: [HousesController],
-  providers: [HousesService, TeamService],
-  exports: [TeamService],
+  providers: [HousesService, TeamService, HouseProfileService],
+  exports: [TeamService, HouseProfileService],
 })
 export class TenancyModule {}

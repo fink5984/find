@@ -138,6 +138,26 @@ export class MediaService {
     return this.get(house, assetId);
   }
 
+  /**
+   * Phase 04.5: server-side ingestion of one image of a house (logo / cover uploaded through the
+   * API as multipart). Same validation and derivatives as direct uploads; the asset belongs to
+   * the house (tenant-owned). Returns the asset, READY or REJECTED with a reason.
+   */
+  async ingestImage(houseId: string, uploadedById: string, file: { originalname: string; buffer: Buffer; size: number; mimetype?: string }): Promise<{ id: string; status: "READY" | "REJECTED"; rejectReason: string | null; displayKey: string | null }> {
+    if (!file?.buffer?.length) throw invalid("file", "REQUIRED");
+    if (file.size > MEDIA_LIMITS.maxImageBytes) throw invalid("file", "FILE_TOO_LARGE");
+    const created = await this.prisma.client.mediaAsset.create({
+      data: { houseId, uploadedById, originalFilename: file.originalname.slice(0, 255), contentType: (file.mimetype ?? "application/octet-stream").slice(0, 100), byteSize: file.size, originalKey: "pending" },
+      select: { id: true },
+    });
+    const originalKey = `originals/${houseId}/${created.id}/${safeFilename(file.originalname)}`;
+    await this.storage.write(originalKey, "private", file.buffer, file.mimetype ?? "application/octet-stream");
+    await this.prisma.client.mediaAsset.update({ where: { id: created.id }, data: { originalKey } });
+    await this.processImage(houseId, created.id, file.buffer);
+    const row = await this.prisma.client.mediaAsset.findUniqueOrThrow({ where: { id: created.id }, select: { id: true, status: true, rejectReason: true, displayKey: true } });
+    return { id: row.id, status: row.status === "READY" ? "READY" : "REJECTED", rejectReason: row.rejectReason, displayKey: row.displayKey };
+  }
+
   private async reject(assetId: string, reason: string): Promise<void> {
     await this.prisma.client.mediaAsset.update({ where: { id: assetId }, data: { status: "REJECTED", rejectReason: reason, processedAt: new Date() } });
   }
@@ -243,10 +263,10 @@ export class MediaService {
   async remove(house: HouseContext, actor: Actor, assetId: string, requestId: string | null): Promise<void> {
     const asset = await this.prisma.client.mediaAsset.findFirst({
       where: { id: assetId, houseId: house.id, status: { not: "DELETED" } },
-      select: { id: true, originalKey: true, displayKey: true, thumbKey: true, _count: { select: { lotImages: true, coverAuctions: true } } },
+      select: { id: true, originalKey: true, displayKey: true, thumbKey: true, _count: { select: { lotImages: true, coverAuctions: true, logoHouses: true, coverHouses: true } } },
     });
     if (!asset) throw notFound("Media asset");
-    if (asset._count.lotImages > 0 || asset._count.coverAuctions > 0) throw conflict("ASSET_IN_USE");
+    if (asset._count.lotImages > 0 || asset._count.coverAuctions > 0 || asset._count.logoHouses > 0 || asset._count.coverHouses > 0) throw conflict("ASSET_IN_USE");
     await this.deleteObjects(asset);
     await this.prisma.client.mediaAsset.update({ where: { id: asset.id }, data: { status: "DELETED" } });
     await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: "media.deleted", targetType: "media_asset", targetId: asset.id, requestId });
@@ -315,7 +335,7 @@ export class MediaService {
    */
   async autoMatch(house: HouseContext, actor: Actor, auctionId: string, assetIds: string[] | undefined, requestId: string | null): Promise<MatchResultDto> {
     const assets = await this.prisma.client.mediaAsset.findMany({
-      where: { houseId: house.id, status: "READY", lotImages: { none: {} }, coverAuctions: { none: {} }, ...(assetIds ? { id: { in: assetIds } } : {}) },
+      where: { houseId: house.id, status: "READY", lotImages: { none: {} }, coverAuctions: { none: {} }, logoHouses: { none: {} }, coverHouses: { none: {} }, ...(assetIds ? { id: { in: assetIds } } : {}) },
       select: { id: true, originalFilename: true },
     });
     const lots = await this.prisma.client.lot.findMany({ where: { auctionId, houseId: house.id }, select: { id: true, lotNumber: true } });
@@ -361,7 +381,7 @@ export class MediaService {
     const candidates = await this.prisma.client.mediaAsset.findMany({
       where: {
         lotImages: { none: {} },
-        coverAuctions: { none: {} },
+        coverAuctions: { none: {} }, logoHouses: { none: {} }, coverHouses: { none: {} },
         OR: [
           { status: "PENDING", createdAt: { lt: new Date(now.getTime() - day) } },
           { status: "REJECTED", updatedAt: { lt: new Date(now.getTime() - 7 * day) } },
@@ -374,7 +394,7 @@ export class MediaService {
     for (const asset of candidates) {
       // Re-check references inside the update to avoid racing with a concurrent attach.
       const updated = await this.prisma.client.mediaAsset.updateMany({
-        where: { id: asset.id, lotImages: { none: {} }, coverAuctions: { none: {} }, status: { not: "DELETED" } },
+        where: { id: asset.id, lotImages: { none: {} }, coverAuctions: { none: {} }, logoHouses: { none: {} }, coverHouses: { none: {} }, status: { not: "DELETED" } },
         data: { status: "DELETED" },
       });
       if (updated.count === 1) await this.deleteObjects(asset);

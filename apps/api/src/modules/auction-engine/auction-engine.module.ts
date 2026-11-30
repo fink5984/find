@@ -21,6 +21,6 @@ import { RealtimeHub } from "./events/realtime.hub.js";
 @Module({
   controllers: [PublicBiddingController, BidderController, MyBiddingController, ManageEngineController, EngineHealthController],
   providers: [RefResolver, BidRateLimiter, CommandProcessor, AuctionEngineService, EngineMetrics, OutboxSignal, EngineQueries, RulesService, OutboxDispatcher, PgNotifyPublisher, RealtimeHub],
-  exports: [AuctionEngineService, RulesService, EngineQueries, OutboxDispatcher, RealtimeHub, EngineMetrics],
+  exports: [AuctionEngineService, RulesService, EngineQueries, OutboxDispatcher, RealtimeHub, EngineMetrics, RefResolver, BidRateLimiter],
 })
 export class AuctionEngineModule {}

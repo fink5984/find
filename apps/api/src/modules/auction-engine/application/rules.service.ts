@@ -9,6 +9,7 @@ import type { BiddingRulesDto, BiddingRulesInput, IncrementBandDto, IncrementSch
 import { ApiException, invalid, notFound } from "../../../common/errors.js";
 import { PrismaService } from "../../../database/prisma.service.js";
 import { AuditService } from "../../audit/audit.service.js";
+import { SettingsService } from "../../settings/settings.service.js";
 import type { Actor, HouseContext } from "../../identity/guards.js";
 import { DEFAULT_SCHEDULE, type IncrementBand, IncrementSchedule, InvalidScheduleError } from "../domain/increments.js";
 import { MAX_MINOR } from "../domain/money.js";
@@ -56,6 +57,7 @@ export class RulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   async load(db: Tx | PrismaService["client"], ruleVersionId: string): Promise<BiddingRules> {
@@ -170,25 +172,74 @@ export class RulesService {
   /* ------------------------------------------------------------------ */
 
   /**
-   * Creates the execution row and rules version 1 from the auction's package-02 settings
-   * (increment table, registration requirement) when the engine first touches an auction.
-   * Idempotent under concurrency (INSERT … ON CONFLICT on the execution row).
+   * Creates the execution row and rules version 1 when the engine first touches an auction.
+   * Sources, most specific first (Phase 04.5 inheritance: platform → house → auction):
+   *  - increments: the auction's own increment table if it has one, else the house default
+   *    schedule (bidding.defaultScheduleId, referenced as-is — schedules are immutable), else the
+   *    platform default schedule;
+   *  - approval requirement: the auction's registrationRequired (itself initialised from the house
+   *    default when the auction was created);
+   *  - every other policy: the house bidding/bidder defaults, which inherit platform values.
+   * Only version 1 reads defaults: later changes to house or platform defaults never alter an
+   * existing rules version. Idempotent under concurrency (INSERT … ON CONFLICT on the execution row).
    */
   async ensureInitialized(tx: Tx, auctionId: string): Promise<void> {
     const exists = await tx.$queryRaw<{ n: number }[]>`SELECT 1 AS n FROM auction_execution WHERE auction_id = ${auctionId}::uuid`;
     if (exists.length) return;
     const a = await tx.auction.findUniqueOrThrow({ where: { id: auctionId }, select: { id: true, houseId: true, currency: true, biddingRules: true, registrationRequired: true, isExternalHistorical: true } });
     if (a.isExternalHistorical) reject("HISTORICAL_AUCTION_NOT_BIDDABLE");
+    const d = await this.settings.houseEffective(a.houseId, tx);
+    const v = <T>(k: string) => d.get(k)!.value as T;
     const table = Array.isArray(a.biddingRules) ? (a.biddingRules as { fromMinor: string; incrementMinor: string }[]) : [];
-    let schedule: IncrementSchedule;
-    try {
-      schedule = IncrementSchedule.fromStartPoints(table.map((r) => ({ fromMinor: BigInt(r.fromMinor), incrementMinor: BigInt(r.incrementMinor) })));
-    } catch {
-      schedule = DEFAULT_SCHEDULE; // an invalid legacy table falls back to the platform default
+    let scheduleId: string | null = null;
+    let source = "auction increment table";
+    if (table.length) {
+      let schedule: IncrementSchedule;
+      try {
+        schedule = IncrementSchedule.fromStartPoints(table.map((r) => ({ fromMinor: BigInt(r.fromMinor), incrementMinor: BigInt(r.incrementMinor) })));
+      } catch {
+        schedule = DEFAULT_SCHEDULE; // an invalid legacy table falls back to the platform default
+        source = "platform default increments";
+      }
+      scheduleId = await this.createSchedule(tx, a.houseId, `Auction ${auctionId.slice(0, 8)} increments`, [...schedule.bands], null);
+    } else {
+      const houseSchedule = v<string | null>("bidding.defaultScheduleId");
+      if (houseSchedule && (await tx.bidIncrementSchedule.findFirst({ where: { id: houseSchedule, houseId: a.houseId }, select: { id: true } }))) {
+        scheduleId = houseSchedule;
+        source = "house default schedule";
+      } else {
+        scheduleId = await this.createSchedule(tx, a.houseId, `Auction ${auctionId.slice(0, 8)} increments`, [...DEFAULT_SCHEDULE.bands], null);
+        source = "platform default increments";
+      }
     }
-    const scheduleId = await this.createSchedule(tx, a.houseId, `Auction ${auctionId.slice(0, 8)} increments`, [...schedule.bands], null);
+    const perLot = v<{ amountMinor: string; currency: string } | null>("bidders.defaultPerLotLimit");
     const ruleId = uuidv7();
-    await tx.auctionRuleVersion.create({ data: { id: ruleId, houseId: a.houseId, auctionId, version: 1, currency: a.currency, incrementScheduleId: scheduleId, approvalRequired: a.registrationRequired, reason: "Initial rules (from auction settings)" } });
+    await tx.auctionRuleVersion.create({
+      data: {
+        id: ruleId,
+        houseId: a.houseId,
+        auctionId,
+        version: 1,
+        currency: a.currency,
+        incrementScheduleId: scheduleId,
+        approvalRequired: a.registrationRequired,
+        directBidsEnabled: v<boolean>("bidding.directBids"),
+        proxyBidsEnabled: v<boolean>("bidding.maxBids"),
+        absenteeBidsEnabled: v<boolean>("bidding.absenteeBids"),
+        jumpBidsAllowed: v<boolean>("bidding.jumpBidsAllowed"),
+        offIncrementPolicy: v<string>("bidding.offIncrementPolicy"),
+        advanceResolution: v<string>("bidding.advanceResolution"),
+        proxyReductionPolicy: v<string>("bidding.proxyReductionPolicy"),
+        proxyCancellationPolicy: v<string>("bidding.proxyCancellationPolicy"),
+        reserveVisibility: v<string>("bidding.reserveVisibility"),
+        reopenPolicy: v<string>("bidding.reopenPolicy"),
+        auctioneerOverridePolicy: v<string>("bidding.auctioneerOverridePolicy"),
+        aggregateLimitPolicy: v<string>("bidders.aggregateLimitPolicy"),
+        // A money default applies only to auctions in its own currency (no conversion).
+        defaultPerLotLimitMinor: perLot && perLot.currency === a.currency ? BigInt(perLot.amountMinor) : null,
+        reason: `Initial rules (auction settings + house defaults; increments: ${source})`,
+      },
+    });
     await tx.$executeRaw`INSERT INTO auction_execution (auction_id, house_id, rule_version_id) VALUES (${auctionId}::uuid, ${a.houseId}::uuid, ${ruleId}::uuid) ON CONFLICT (auction_id) DO NOTHING`;
   }
 
@@ -253,6 +304,11 @@ export class RulesService {
         reopenPolicy: pick("reopenPolicy", input.reopenPolicy),
         auctioneerOverridePolicy: pick("auctioneerOverridePolicy", input.auctioneerOverridePolicy),
       };
+      // Phase 04.5 platform restrictions: a disallowed policy cannot be newly introduced (an existing
+      // version that already uses it is left untouched — no retroactive change).
+      const platform = await this.settings.platformEffective(tx);
+      if (next.offIncrementPolicy === "ACCEPT" && previous.offIncrementPolicy !== "ACCEPT" && platform.get("bidding.offIncrementAcceptAllowed")!.value === false) throw invalid("offIncrementPolicy", "NOT_ALLOWED_BY_PLATFORM");
+      if (next.auctioneerOverridePolicy !== "NONE" && previous.auctioneerOverridePolicy === "NONE" && platform.get("bidding.reserveOverrideAllowed")!.value === false) throw invalid("auctioneerOverridePolicy", "NOT_ALLOWED_BY_PLATFORM");
       const { id: _i, version: _v, ...prevPolicy } = previous;
       const blocked = prohibitedChanges({ ...prevPolicy, scheduleId: prevRow.incrementScheduleId }, next, started);
       if (blocked.length) throw new ApiException(HttpStatus.CONFLICT, "RULES_LOCKED", "RULES_LOCKED", blocked.map((f) => ({ field: f, issue: "LOCKED_AFTER_BIDDING_STARTED" })));

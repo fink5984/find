@@ -8,12 +8,14 @@ import { DashboardService } from "./dashboard.service.js";
 import { ManageLotsService } from "./lots.manage.service.js";
 import { ManageAuctionsController, ManageBiddersTeamController, ManageImportsController, ManageLotsController, ManageMediaController, WorkspaceController } from "./manage.controllers.js";
 import { ManageMapper } from "./manage.mapper.js";
+import { ManageReportsController } from "./reports.controller.js";
+import { ReportsService } from "./reports.service.js";
 
 /** Auction-house workspace (tenant-scoped, permission-checked): auctions, catalogue, media, import, bidders, team. */
 @Module({
   imports: [CatalogModule, TenancyModule, ParticipationModule],
   controllers: [WorkspaceController, ManageAuctionsController, ManageLotsController, ManageMediaController, ManageImportsController, ManageBiddersTeamController],
-  providers: [ManageMapper, ManageAuctionsService, ManageLotsService, DashboardService, ImportService],
-  exports: [ManageAuctionsService, ManageMapper],
+  providers: [ManageMapper, ManageAuctionsService, ManageLotsService, DashboardService, ImportService, ReportsService],
+  exports: [ManageAuctionsService, ManageMapper, ReportsService],
 })
 export class ManageModule {}

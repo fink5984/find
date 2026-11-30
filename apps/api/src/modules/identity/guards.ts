@@ -1,6 +1,6 @@
 import { type CanActivate, createParamDecorator, type ExecutionContext, Injectable, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { hasPermission, type HouseRole, type Permission } from "@find/contracts";
+import { hasPermission, hasPlatformPermission, type HouseRole, type Permission, type PlatformPermission } from "@find/contracts";
 import type { Request } from "express";
 import { forbidden, notFound, unauthenticated } from "../../common/errors.js";
 import { PrismaService } from "../../database/prisma.service.js";
@@ -81,6 +81,32 @@ export class SuperAdminGuard implements CanActivate {
     const actor = await this.sessions.resolve(context.switchToHttp().getRequest<AuthedRequest>());
     if (!actor) throw unauthenticated();
     if (actor.platformRole !== "SUPER_ADMIN") throw forbidden();
+    return true;
+  }
+}
+
+const PLATFORM_PERMISSION_KEY = "find:platform-permission";
+export const RequirePlatformPermission = (permission: PlatformPermission) => SetMetadata(PLATFORM_PERMISSION_KEY, permission);
+
+/**
+ * Platform administration guard (Phase 04.5). Requires an authenticated, active user whose
+ * platform role grants the declared platform permission. Fails closed when a handler forgets to
+ * declare one. Platform administrators are NOT members of houses: platform oversight goes through
+ * these explicitly authorised /admin endpoints, never through house workspaces.
+ */
+@Injectable()
+export class PlatformPermissionGuard implements CanActivate {
+  constructor(
+    private readonly sessions: SessionResolver,
+    private readonly reflector: Reflector,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const permission = this.reflector.getAllAndOverride<PlatformPermission | undefined>(PLATFORM_PERMISSION_KEY, [context.getHandler(), context.getClass()]);
+    if (!permission) throw new Error(`Handler ${context.getClass().name}.${context.getHandler().name} has no @RequirePlatformPermission`);
+    const actor = await this.sessions.resolve(context.switchToHttp().getRequest<AuthedRequest>());
+    if (!actor) throw unauthenticated();
+    if (!hasPlatformPermission(actor.platformRole, permission)) throw forbidden();
     return true;
   }
 }

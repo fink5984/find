@@ -71,6 +71,7 @@ export class LotHarness {
       stateVersion: 0n,
       reserveMet: opts.reserve === undefined || opts.reserve === null,
       outcome: null,
+      closingStage: 0,
       instructions: [],
     };
   }

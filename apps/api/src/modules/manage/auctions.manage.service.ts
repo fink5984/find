@@ -17,6 +17,7 @@ import { PrismaService } from "../../database/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import { auctionDetailSelect, CatalogMapper, lotDetailSelect } from "../catalog/catalog.mapper.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
+import { SettingsService } from "../settings/settings.service.js";
 import type { AuctionInputDto, AuctionPatchDto, IncrementRuleInput } from "./dto.js";
 import { manageAuctionSelect, manageAuctionSummarySelect, ManageMapper } from "./manage.mapper.js";
 
@@ -68,7 +69,61 @@ export class ManageAuctionsService {
     private readonly mapper: ManageMapper,
     private readonly publicMapper: CatalogMapper,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * Phase 04.5 platform restrictions applied to every auction write: the currency must be one the
+   * platform supports and the buyer's premium may not exceed the platform maximum. Values that are
+   * not being changed are never re-validated (no retroactive change of an existing auction's terms).
+   */
+  private async assertPlatformPolicy(currency: string | undefined, buyerPremiumBps: number | undefined): Promise<void> {
+    if (currency !== undefined) {
+      const supported = await this.settings.platform<string[]>("platform.supportedCurrencies");
+      if (!supported.includes(currency)) throw invalid("currency", "NOT_IN_SUPPORTED_LIST");
+    }
+    if (buyerPremiumBps !== undefined) {
+      const max = await this.settings.platform<number>("auction.maxBuyerPremiumBps");
+      if (buyerPremiumBps > max) throw invalid("buyerPremiumBps", "EXCEEDS_PLATFORM_MAXIMUM");
+    }
+  }
+
+  /** Platform-controlled house limit: maximum auctions that are not closed, cancelled or archived. */
+  private async assertActiveAuctionLimit(house: HouseContext): Promise<void> {
+    const limit = await this.settings.house<number | null>(house.id, "limits.maxActiveAuctions");
+    if (limit === null) return;
+    const active = await this.prisma.client.auction.count({ where: { houseId: house.id, isSandbox: false, isExternalHistorical: false, publicationStatus: { in: ["DRAFT", "SCHEDULED", "PUBLISHED"] }, runState: { notIn: ["CLOSED", "CANCELLED"] } } });
+    if (active >= limit) throw conflict("HOUSE_LIMIT_ACTIVE_AUCTIONS");
+  }
+
+  /**
+   * Values a new auction takes when the request omits them: house defaults (which themselves
+   * inherit platform defaults) and the house profile. Explicit request values always win.
+   */
+  async newAuctionDefaults(house: HouseContext) {
+    const [eff, profile] = await Promise.all([
+      this.settings.houseEffective(house.id),
+      this.prisma.client.auctionHouse.findUniqueOrThrow({ where: { id: house.id }, select: { defaultCurrency: true, timezone: true, addressLine: true, city: true, contactEmail: true, contactPhone: true } }),
+    ]);
+    const v = <T>(k: string) => eff.get(k)!.value as T;
+    const contact = [profile.contactEmail, profile.contactPhone].filter(Boolean).join(" · ") || null;
+    const location = [profile.addressLine, profile.city].filter(Boolean).join(", ") || null;
+    return {
+      format: v<"LIVE" | "TIMED">("auction.defaultFormat"),
+      currency: profile.defaultCurrency,
+      timezone: profile.timezone,
+      buyerPremiumBps: v<number>("auction.buyerPremiumBps"),
+      taxRateBps: v<number>("auction.taxRateBps"),
+      taxBase: v<"NONE" | "PREMIUM" | "HAMMER_AND_PREMIUM">("auction.taxBase"),
+      terms: v<string | null>("auction.terms"),
+      shippingInfo: v<string | null>("auction.shippingInfo"),
+      collectionInfo: v<string | null>("auction.collectionInfo"),
+      registrationNotes: v<string | null>("auction.registrationNotes"),
+      registrationRequired: v<boolean>("bidders.approvalRequired"),
+      contactInfo: contact ? contact.slice(0, 1000) : null,
+      location: location ? location.slice(0, 200) : null,
+    };
+  }
 
   private async publishedCounts(auctionIds: string[]): Promise<Map<string, number>> {
     if (!auctionIds.length) return new Map();
@@ -117,11 +172,17 @@ export class ManageAuctionsService {
   }
 
   async create(house: HouseContext, actor: Actor, input: AuctionInputDto, requestId: string | null): Promise<ManageAuctionDto> {
+    const d = await this.newAuctionDefaults(house);
+    const format = input.format ?? d.format;
+    const currency = input.currency ?? d.currency;
+    const buyerPremiumBps = input.buyerPremiumBps ?? d.buyerPremiumBps;
     const startsAt = date(input.startsAt)!;
     const endsAt = date(input.endsAt) ?? null;
     const previewStartsAt = date(input.previewStartsAt) ?? null;
     const previewEndsAt = date(input.previewEndsAt) ?? null;
-    this.checkDates(input.format, startsAt, endsAt, previewStartsAt, previewEndsAt);
+    this.checkDates(format, startsAt, endsAt, previewStartsAt, previewEndsAt);
+    await this.assertPlatformPolicy(currency, buyerPremiumBps);
+    await this.assertActiveAuctionLimit(house);
     await this.assertCover(house, input.coverAssetId);
 
     let slug = input.slug ?? (slugify(input.title) || (input.auctionNumber ? `auction-${input.auctionNumber.toLowerCase()}` : ""));
@@ -141,23 +202,23 @@ export class ManageAuctionsService {
           subtitle: input.subtitle ?? null,
           description: input.description ?? null,
           coverAssetId: input.coverAssetId ?? null,
-          format: input.format,
-          currency: input.currency,
-          timezone: input.timezone,
+          format,
+          currency,
+          timezone: input.timezone ?? d.timezone,
           startsAt,
           endsAt,
           previewStartsAt,
           previewEndsAt,
-          location: input.location ?? null,
-          buyerPremiumBps: input.buyerPremiumBps ?? 0,
-          taxRateBps: input.taxRateBps ?? 0,
-          taxBase: input.taxBase ?? "PREMIUM",
-          terms: input.terms ?? null,
-          shippingInfo: input.shippingInfo ?? null,
-          collectionInfo: input.collectionInfo ?? null,
-          contactInfo: input.contactInfo ?? null,
-          registrationRequired: input.registrationRequired ?? true,
-          registrationNotes: input.registrationNotes ?? null,
+          location: input.location !== undefined ? input.location : d.location,
+          buyerPremiumBps,
+          taxRateBps: input.taxRateBps ?? d.taxRateBps,
+          taxBase: input.taxBase ?? d.taxBase,
+          terms: input.terms !== undefined ? input.terms : d.terms,
+          shippingInfo: input.shippingInfo !== undefined ? input.shippingInfo : d.shippingInfo,
+          collectionInfo: input.collectionInfo !== undefined ? input.collectionInfo : d.collectionInfo,
+          contactInfo: input.contactInfo !== undefined ? input.contactInfo : d.contactInfo,
+          registrationRequired: input.registrationRequired ?? d.registrationRequired,
+          registrationNotes: input.registrationNotes !== undefined ? input.registrationNotes : d.registrationNotes,
           registrationClosesAt: date(input.registrationClosesAt) ?? null,
           biddingRules: validateRules(input.biddingRules) ?? [],
           createdById: actor.userId,
@@ -189,6 +250,7 @@ export class ManageAuctionsService {
     if (published && patch.format && patch.format !== current.format) throw conflict("FORMAT_LOCKED_AFTER_PUBLICATION");
     if (published && patch.slug && patch.slug !== current.slug) throw conflict("SLUG_LOCKED_AFTER_PUBLICATION");
     if (patch.coverAssetId !== undefined) await this.assertCover(house, patch.coverAssetId);
+    await this.assertPlatformPolicy(patch.currency !== undefined && patch.currency !== current.currency ? patch.currency : undefined, patch.buyerPremiumBps !== undefined && patch.buyerPremiumBps !== current.buyerPremiumBps ? patch.buyerPremiumBps : undefined);
 
     const startsAt = patch.startsAt ? date(patch.startsAt)! : current.startsAt;
     const endsAt = patch.endsAt !== undefined ? (date(patch.endsAt) ?? null) : current.endsAt;

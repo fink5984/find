@@ -17,6 +17,7 @@
     "@find/contracts": "workspace:*",
     "@find/ui": "workspace:*",
     "@fontsource-variable/noto-sans-hebrew": "5.3.0",
+    "livekit-client": "2.26.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"

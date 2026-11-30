@@ -130,6 +130,7 @@ interface LotRow {
   state_version: bigint;
   reserve_met: boolean;
   outcome: LotOutcome | null;
+  closing_stage: number;
   lot_status: LotState;
   lot_number: string;
   starting_price_minor: bigint;
@@ -142,7 +143,7 @@ async function selectLotForUpdate(tx: Tx, lotId: string): Promise<LotRow | null>
   if (!locked.length) return null;
   const rows = await tx.$queryRaw<LotRow[]>`
     SELECT s.lot_id, s.house_id, s.auction_id, s.currency, s.current_price_minor, s.leader_bidder_id, s.leading_bid_id,
-           s.bid_count, s.sequence, s.public_sequence, s.state_version, s.reserve_met, s.outcome::text AS outcome,
+           s.bid_count, s.sequence, s.public_sequence, s.state_version, s.reserve_met, s.outcome::text AS outcome, s.closing_stage,
            l.status::text AS lot_status, l.lot_number, l.starting_price_minor, l.reserve_price_minor,
            b.lot_sequence AS leading_bid_sequence
       FROM lot_bidding_state s
@@ -196,6 +197,7 @@ export async function lockLot(tx: Tx, lotId: string, auctionId: string, auctionS
     stateVersion: row.state_version,
     reserveMet: row.reserve_met,
     outcome: row.outcome,
+    closingStage: row.closing_stage,
     instructions: instructions.map(
       (i): InstructionState => ({ id: i.id, bidderId: i.bidder_id, maxMinor: i.max_minor, kind: i.kind, source: i.source as InstructionState["source"], prioritySequence: i.priority_sequence, version: i.version }),
     ),
@@ -348,7 +350,7 @@ export async function persistLotResult(tx: Tx, ctx: PersistContext, r: EngineRes
     UPDATE lot_bidding_state SET
       current_price_minor = ${s.currentPriceMinor}::bigint, leader_bidder_id = ${s.leaderBidderId}::uuid, leading_bid_id = ${s.leadingBidId}::uuid,
       bid_count = ${s.bidCount}, sequence = ${s.sequence}, public_sequence = ${s.publicSequence}, state_version = ${s.stateVersion},
-      reserve_met = ${s.reserveMet}, outcome = ${s.outcome}::lot_outcome,
+      reserve_met = ${s.reserveMet}, outcome = ${s.outcome}::lot_outcome, closing_stage = ${s.closingStage}::smallint,
       opened_at = CASE WHEN ${statusChanged && s.status === "OPEN"}::boolean AND opened_at IS NULL THEN ${ctx.acceptedAt}::timestamptz ELSE opened_at END,
       closing_started_at = CASE WHEN ${statusChanged && s.status === "CLOSING"}::boolean THEN ${ctx.acceptedAt}::timestamptz ELSE closing_started_at END,
       closed_at = CASE WHEN ${finalNow}::boolean THEN ${ctx.acceptedAt}::timestamptz WHEN ${statusChanged && s.status === "OPEN"}::boolean THEN NULL ELSE closed_at END,

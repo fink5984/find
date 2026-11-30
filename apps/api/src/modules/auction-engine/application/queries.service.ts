@@ -74,6 +74,7 @@ export interface LotStateRow {
   state_version: bigint | null;
   reserve_met: boolean | null;
   outcome: LotOutcome | null;
+  closing_stage: number | null;
   updated_at: Date | null;
 }
 
@@ -94,7 +95,7 @@ export class EngineQueries {
     return db.$queryRaw<LotStateRow[]>`
       SELECT l.id AS lot_id, l.lot_number, l.title, l.status::text AS lot_status, l.starting_price_minor, l.reserve_price_minor,
              l.house_id, l.auction_id, a.currency, s.current_price_minor, s.leader_bidder_id, s.leading_bid_id, s.bid_count,
-             s.sequence, s.public_sequence, s.state_version, s.reserve_met, s.outcome::text AS outcome, s.updated_at
+             s.sequence, s.public_sequence, s.state_version, s.reserve_met, s.outcome::text AS outcome, s.closing_stage, s.updated_at
         FROM lot l JOIN auction a ON a.id = l.auction_id
         LEFT JOIN lot_bidding_state s ON s.lot_id = l.id
        WHERE l.auction_id = ${auctionId}::uuid ${lotFilter} ${pub}
@@ -123,6 +124,7 @@ export class EngineQueries {
       stateVersion: row.state_version ?? 0n,
       reserveMet: row.reserve_met ?? true,
       outcome: row.outcome,
+      closingStage: row.closing_stage ?? 0,
       instructions,
     };
     void rules;
@@ -149,6 +151,7 @@ export class EngineQueries {
       acceptingAdvanceBids: engineReady && engine.acceptingAdvanceBids(),
       outcome: view.outcome,
       hammerPrice: view.hammerPrice,
+      closingStage: view.closingStage,
       sequence: Number(snapshot.publicSequence),
       stateVersion: Number(snapshot.stateVersion),
       updatedAt: (updatedAt ?? now).toISOString(),

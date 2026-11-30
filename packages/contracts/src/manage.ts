@@ -56,6 +56,8 @@ export interface MeDto {
   email: string;
   emailVerified: boolean;
   platformRole: "USER" | "SUPER_ADMIN";
+  /** Phase 04.5: platform administration permissions (empty for ordinary users). */
+  platformPermissions: import("./settings.js").PlatformPermission[];
   preferredLocale: string | null;
   createdAt: string;
   memberships: MembershipSummaryDto[];
@@ -464,6 +466,15 @@ export interface ManageHouseDto {
   defaultCurrency: string;
   publicationStatus: "DRAFT" | "PUBLISHED";
   status: "ACTIVE" | "SUSPENDED";
+  /* Phase 04.5 profile additions. */
+  logo: { assetId: string; url: string } | null;
+  cover: { assetId: string; url: string } | null;
+  addressLine: string | null;
+  postalCode: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  /** Imported historical business profile (never an operational seller). */
+  isHistorical: boolean;
 }
 
 export interface AdminHouseDto extends ManageHouseDto {
@@ -472,6 +483,8 @@ export interface AdminHouseDto extends ManageHouseDto {
   memberCount: number;
   auctionCounts: Record<AuctionPublicationStatus, number>;
   pendingInvitations: number;
+  /** Active OWNER memberships. */
+  ownerCount: number;
   createdAt: string;
 }
 

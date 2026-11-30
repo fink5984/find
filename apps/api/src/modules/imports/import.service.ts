@@ -21,6 +21,8 @@ import ExcelJS from "exceljs";
 import { conflict, invalid, notFound } from "../../common/errors.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
+import { assertLotLimit } from "../settings/limits.js";
+import { SettingsService } from "../settings/settings.service.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
 
 /**
@@ -151,6 +153,7 @@ export class ImportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   private async auction(house: HouseContext, slug: string) {
@@ -392,6 +395,7 @@ export class ImportService {
     const { results } = await this.evaluate(house.id, a, imp.rows as string[][], imp.mapping as ImportMapping, options, imp.headerRowIndex);
     const creates = results.filter((r) => r.action === "create" && r.data);
     const updates = results.filter((r) => r.action === "update" && r.data && r.existingLotId);
+    await assertLotLimit(this.prisma.client, this.settings, house.id, a.id, creates.length);
 
     const summary: ImportSummaryDto = {
       importId: imp.id,

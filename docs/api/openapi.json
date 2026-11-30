@@ -1,0 +1,1396 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/houses": {
+      "get": {
+        "operationId": "HousesController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "name",
+              "type": "string",
+              "enum": [
+                "name"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HousePageSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List public auction houses",
+        "tags": [
+          "houses"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}": {
+      "get": {
+        "operationId": "HousesController_detail",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "beit-arava",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseDetailSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public auction house profile",
+        "tags": [
+          "houses"
+        ]
+      }
+    },
+    "/api/v1/auctions": {
+      "get": {
+        "operationId": "AuctionsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "house",
+            "required": false,
+            "in": "query",
+            "description": "House slug",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "when",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "upcoming",
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "past",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "starts_soon",
+              "type": "string",
+              "enum": [
+                "starts_soon",
+                "starts_latest",
+                "title"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionPageSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List public auctions (default: upcoming, soonest first)",
+        "tags": [
+          "auctions"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}": {
+      "get": {
+        "operationId": "AuctionsController_detail",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "beit-arava",
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "highlights-2026",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionDetailSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public auction detail (auction slugs are unique per house)",
+        "tags": [
+          "auctions"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots": {
+      "get": {
+        "operationId": "AuctionsController_auctionLots",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "beit-arava",
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "highlights-2026",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "catalog",
+              "type": "string",
+              "enum": [
+                "catalog",
+                "price_asc",
+                "price_desc",
+                "newest"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotPageSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public lots of one auction, in catalogue order by default",
+        "tags": [
+          "auctions"
+        ]
+      }
+    },
+    "/api/v1/lots": {
+      "get": {
+        "operationId": "LotsController_search",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Free text (title, description) or exact lot number",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "when",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "past",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "Category slug",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "house",
+            "required": false,
+            "in": "query",
+            "description": "House slug",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "catalog",
+              "type": "string",
+              "enum": [
+                "catalog",
+                "price_asc",
+                "price_desc",
+                "newest"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotPageSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Search and filter public lots",
+        "tags": [
+          "lots"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}": {
+      "get": {
+        "operationId": "LotsController_detail",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "beit-arava",
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "highlights-2026",
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "4A",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetailSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public lot detail. House, auction and lot number must all match.",
+        "tags": [
+          "lots"
+        ]
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "operationId": "CategoriesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategorySchema"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Platform category taxonomy with public lot counts",
+        "tags": [
+          "categories"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Liveness: the process is up (does not touch the database)",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessSchema"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessSchema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Readiness: the database answers a trivial query",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "FIND public API",
+    "description": "Read-only public catalogue API (package 01).\n\n- Money is integer minor units as decimal strings + ISO 4217 currency.\n- Timestamps are ISO-8601 UTC; `timezone` fields are IANA names for display.\n- Only published data is returned. Errors use a stable `{ error: { code, message } }` envelope.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "HouseSummarySchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "beit-arava"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "countryCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "IL"
+          },
+          "auctionCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "city",
+          "countryCode",
+          "auctionCount"
+        ]
+      },
+      "HousePageSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseSummarySchema"
+            }
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "items"
+        ]
+      },
+      "ErrorDetailSchema": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "issue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "issue"
+        ]
+      },
+      "ErrorBodySchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_FAILED",
+              "NOT_FOUND",
+              "RATE_LIMITED",
+              "SERVICE_UNAVAILABLE",
+              "INTERNAL_ERROR"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetailSchema"
+            }
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ApiErrorSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBodySchema"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "HouseDetailSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "beit-arava"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "countryCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "IL"
+          },
+          "auctionCount": {
+            "type": "number"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "websiteUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Jerusalem",
+            "description": "IANA timezone"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "city",
+          "countryCode",
+          "auctionCount",
+          "description",
+          "websiteUrl",
+          "timezone"
+        ]
+      },
+      "HouseRefSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "beit-arava"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "ImageSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "/media/placeholders/vase-a.svg"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "alt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height",
+          "alt"
+        ]
+      },
+      "AuctionSummarySchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "house": {
+            "$ref": "#/components/schemas/HouseRefSchema"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "TIMED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PUBLISHED",
+              "OPEN",
+              "PAUSED",
+              "CLOSED"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Jerusalem"
+          },
+          "currency": {
+            "type": "string",
+            "example": "ILS"
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "lotCount": {
+            "type": "number"
+          },
+          "coverImage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageSchema"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "house",
+          "format",
+          "status",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "currency",
+          "location",
+          "lotCount",
+          "coverImage"
+        ]
+      },
+      "AuctionPageSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionSummarySchema"
+            }
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "items"
+        ]
+      },
+      "AuctionDetailSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "house": {
+            "$ref": "#/components/schemas/HouseRefSchema"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "TIMED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PUBLISHED",
+              "OPEN",
+              "PAUSED",
+              "CLOSED"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Jerusalem"
+          },
+          "currency": {
+            "type": "string",
+            "example": "ILS"
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "lotCount": {
+            "type": "number"
+          },
+          "coverImage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageSchema"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "house",
+          "format",
+          "status",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "currency",
+          "location",
+          "lotCount",
+          "coverImage",
+          "description"
+        ]
+      },
+      "AuctionRefSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PUBLISHED",
+              "OPEN",
+              "PAUSED",
+              "CLOSED"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "TIMED"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Jerusalem"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "status",
+          "format",
+          "startsAt",
+          "timezone"
+        ]
+      },
+      "LocalizedNameSchema": {
+        "type": "object",
+        "properties": {
+          "he": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "he",
+          "en"
+        ]
+      },
+      "CategoryRefSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "art-design"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedNameSchema"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "MoneySchema": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string",
+            "example": "150000",
+            "description": "Integer minor units as a base-10 string (no floats)."
+          },
+          "currency": {
+            "type": "string",
+            "example": "ILS",
+            "description": "ISO 4217 code."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "LotSummarySchema": {
+        "type": "object",
+        "properties": {
+          "lotNumber": {
+            "type": "string",
+            "example": "24A"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "OPEN",
+              "PAUSED",
+              "SOLD",
+              "UNSOLD",
+              "WITHDRAWN"
+            ]
+          },
+          "house": {
+            "$ref": "#/components/schemas/HouseRefSchema"
+          },
+          "auction": {
+            "$ref": "#/components/schemas/AuctionRefSchema"
+          },
+          "category": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CategoryRefSchema"
+              }
+            ]
+          },
+          "startingPrice": {
+            "description": "Opening price set by the house — not a bid.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneySchema"
+              }
+            ]
+          },
+          "estimateLow": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneySchema"
+              }
+            ]
+          },
+          "estimateHigh": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneySchema"
+              }
+            ]
+          },
+          "primaryImage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageSchema"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lotNumber",
+          "title",
+          "status",
+          "house",
+          "auction",
+          "category",
+          "startingPrice",
+          "estimateLow",
+          "estimateHigh",
+          "primaryImage"
+        ]
+      },
+      "LotPageSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotSummarySchema"
+            }
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "items"
+        ]
+      },
+      "LotDetailSchema": {
+        "type": "object",
+        "properties": {
+          "lotNumber": {
+            "type": "string",
+            "example": "24A"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "OPEN",
+              "PAUSED",
+              "SOLD",
+              "UNSOLD",
+              "WITHDRAWN"
+            ]
+          },
+          "house": {
+            "$ref": "#/components/schemas/HouseRefSchema"
+          },
+          "auction": {
+            "$ref": "#/components/schemas/AuctionRefSchema"
+          },
+          "category": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CategoryRefSchema"
+              }
+            ]
+          },
+          "startingPrice": {
+            "description": "Opening price set by the house — not a bid.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneySchema"
+              }
+            ]
+          },
+          "estimateLow": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneySchema"
+              }
+            ]
+          },
+          "estimateHigh": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneySchema"
+              }
+            ]
+          },
+          "primaryImage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageSchema"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImageSchema"
+            }
+          },
+          "previousLotNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "nextLotNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lotNumber",
+          "title",
+          "status",
+          "house",
+          "auction",
+          "category",
+          "startingPrice",
+          "estimateLow",
+          "estimateHigh",
+          "primaryImage",
+          "description",
+          "images",
+          "previousLotNumber",
+          "nextLotNumber"
+        ]
+      },
+      "CategorySchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "art-design"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedNameSchema"
+          },
+          "lotCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "lotCount"
+        ]
+      },
+      "HealthSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ReadinessChecksSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        },
+        "required": [
+          "database"
+        ]
+      },
+      "ReadinessSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready"
+            ]
+          },
+          "checks": {
+            "$ref": "#/components/schemas/ReadinessChecksSchema"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ]
+      }
+    }
+  }
+}

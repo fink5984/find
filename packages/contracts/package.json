@@ -1,0 +1,30 @@
+{
+  "name": "@find/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public API contracts (safe DTOs, enums, query bounds) shared by the API and the web app.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@find/config": "workspace:*",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@find/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FIND public marketplace (Next.js App Router). Reads the public API only.",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src e2e",
+    "test": "vitest run",
+    "test:e2e": "node e2e/prepare-db.mjs && playwright test"
+  },
+  "dependencies": {
+    "@find/config": "workspace:*",
+    "@find/contracts": "workspace:*",
+    "@find/ui": "workspace:*",
+    "@fontsource-variable/noto-sans-hebrew": "5.3.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.16.0",
+    "eslint-config-next": "16.4.6",
+    "exceljs": "4.4.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

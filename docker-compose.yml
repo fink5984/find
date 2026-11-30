@@ -1,0 +1,23 @@
+# OPTIONAL — local development only. Docker is not required (see README for native Windows setup).
+# Usage: docker compose up -d   then set in .env:
+#   DATABASE_URL="postgresql://find:find_local_dev@localhost:5434/find_dev?schema=public"
+#   TEST_DATABASE_URL="postgresql://find:find_local_dev@localhost:5434/find_test?schema=public"
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: find
+      POSTGRES_PASSWORD: find_local_dev # local throwaway container only
+      POSTGRES_DB: find_dev
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - find-pg:/var/lib/postgresql/data
+      - ./scripts/docker-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U find -d find_dev"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  find-pg:

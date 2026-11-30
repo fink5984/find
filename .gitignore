@@ -1,0 +1,29 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# environment & local runtime (never commit secrets)
+.env
+.env.*
+!.env.example
+.local/
+
+# generated
+packages/db/src/generated/
+
+# test output
+playwright-report/
+test-results/
+apps/web/playwright-report/
+apps/web/test-results/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

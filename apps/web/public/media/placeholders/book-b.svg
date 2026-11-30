@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1200" height="900" role="img" aria-label="book placeholder">
+  <rect width="400" height="300" fill="#eee5d6"/>
+  <g stroke-linejoin="round" color="#3b3630" transform="translate(200 150) scale(1.18) translate(-200 -150)"><ellipse cx="200" cy="252" rx="128" ry="11" fill="#2a241e" opacity=".14"/>
+    <g transform="rotate(-4 200 150)">
+      <rect x="70" y="54" width="260" height="190" rx="6" fill="#5b3f2d"/>
+      <path d="M82 62q58-8 118 8 60-16 118-8v172q-58-8-118 8-60-16-118-8z" fill="#ead8ae" stroke="#a88b5f"/>
+      <path d="M200 70v172" stroke="#8f7650" stroke-width="2"/>
+      <g stroke="#8a7350" stroke-width="1.6" opacity=".7">
+        <path d="M98 92h84M218 92h84"/><path d="M98 103h84M218 103h84"/><path d="M98 114h84M218 114h84"/><path d="M98 125h84M218 125h84"/><path d="M98 136h84M218 136h84"/><path d="M98 147h84M218 147h84"/><path d="M98 158h84M218 158h84"/><path d="M98 169h84M218 169h84"/><path d="M98 180h84M218 180h84"/><path d="M98 191h84M218 191h84"/><path d="M98 202h84M218 202h84"/><path d="M98 213h84M218 213h84"/>
+      </g>
+    </g></g>
+</svg>

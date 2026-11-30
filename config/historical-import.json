@@ -1,0 +1,33 @@
+{
+  "$comment": "Phase 02.5 historical import targets. Content may be persisted only when rights.status is AUTHORIZED with a non-empty reference to where the permission is recorded (agreement / written approval). allowText / allowImages / allowPublish scope the permission. Discovery and dry runs are read-only and do not need authorization. See docs/HISTORICAL_IMPORT.md.",
+  "provider": "bidspirit-feed",
+  "houses": [
+    {
+      "code": "tiferet",
+      "slug": "tiferet",
+      "displayName": { "he": "תפארת", "en": "Tiferet Auctions" },
+      "timezone": "Asia/Jerusalem",
+      "websiteUrl": null,
+      "discoveryUrls": ["https://il.bidspirit.com/ui/houses/tiferet?lang=he"],
+      "rights": { "status": "AUTHORIZED", "reference": "Project owner (fink5984) confirmed in-session on 2026-11-30 that they hold the right to import this content", "allowText": true, "allowImages": true, "allowPublish": true }
+    },
+    {
+      "code": "genazym",
+      "slug": "genazym",
+      "displayName": { "he": "גנזים", "en": "Genazym" },
+      "timezone": "Asia/Jerusalem",
+      "websiteUrl": "https://www.genazym.com/",
+      "discoveryUrls": ["https://il.bidspirit.com/ui/houses/genazym?lang=he", "https://www.genazym.com/previous-auctions-he/"],
+      "rights": { "status": "AUTHORIZED", "reference": "Project owner (fink5984) confirmed in-session on 2026-11-30 that they hold the right to import this content", "allowText": true, "allowImages": true, "allowPublish": true }
+    },
+    {
+      "code": "torahauctions",
+      "slug": "torah-auctions",
+      "displayName": { "he": "תורה", "en": "Torah Auctions" },
+      "timezone": "America/New_York",
+      "websiteUrl": "https://torahauctions.com/",
+      "discoveryUrls": ["https://torahauctions.com/", "https://il.bidspirit.com/ui/catalog/auction/torahauctions/82033?lang=he"],
+      "rights": { "status": "UNVERIFIED", "reference": null, "allowText": false, "allowImages": false, "allowPublish": false }
+    }
+  ]
+}

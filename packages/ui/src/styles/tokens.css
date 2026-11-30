@@ -1,0 +1,131 @@
+/*
+ * FIND design tokens — THE single source of truth for colour, type, spacing, radius, elevation,
+ * focus and motion. Derived from design/find_v3_design_reference.html ("Modern Premium", final
+ * working direction). Components must use these variables, never raw values.
+ */
+:root {
+  /* ---- Colour ------------------------------------------------------- */
+  --f-color-bg: #ffffff;
+  --f-color-surface: #f6f7f8; /* inputs, quiet panels */
+  --f-color-warm: #f5f2ec; /* hero / editorial bands */
+  --f-color-ink: #182735; /* primary text */
+  --f-color-muted: #626d79; /* secondary text (5.4:1 on white) */
+  --f-color-line: #e3e6e9; /* hairlines, card borders */
+  --f-color-line-strong: #d1d7dc; /* outline buttons, inputs */
+  --f-color-brand: #203951; /* deep blue: primary actions, active states */
+  --f-color-brand-hover: #182c3f;
+  --f-color-on-brand: #ffffff;
+  --f-color-soft: #edf2f5; /* soft brand tint */
+  --f-color-positive: #176c4d;
+  --f-color-positive-soft: #e8f3ee;
+  --f-color-negative: #b72d37;
+  --f-color-negative-soft: #fbecee;
+  --f-color-warning: #7a5520;
+  --f-color-row-hover: #fafbfb;
+  --f-color-live: #bc343c;
+  --f-color-focus: #2448d8;
+  --f-color-overlay: rgb(22 32 57 / 47%);
+  --f-color-figure-label: rgb(255 255 255 / 92%);
+
+  /* Neutral backdrops for object photography / placeholders. */
+  --f-color-art-1: #e8e3da;
+  --f-color-art-2: #eee5d6;
+  --f-color-art-3: #e2e4df;
+
+  /* ---- Typography --------------------------------------------------- */
+  --f-font-sans: "Noto Sans Hebrew Variable", "Noto Sans Hebrew", "Heebo", Arial, sans-serif;
+  --f-font-wordmark: Arial, "Helvetica Neue", sans-serif;
+
+  --f-text-xs: 12px;
+  --f-text-sm: 13px;
+  --f-text-base: 14px;
+  --f-text-md: 15px;
+  --f-text-lg: 17px;
+  --f-text-xl: 18px;
+  --f-text-2xl: 23px;
+  --f-text-3xl: 26px;
+  --f-text-4xl: 35px;
+  --f-text-5xl: 38px;
+  --f-text-display: clamp(34px, 4vw, 58px);
+
+  --f-weight-regular: 400;
+  --f-weight-medium: 600;
+  --f-weight-semibold: 650;
+  --f-weight-bold: 700;
+  --f-weight-heavy: 750;
+  --f-weight-black: 800;
+
+  --f-leading-tight: 1.16;
+  --f-leading-snug: 1.4;
+  --f-leading-body: 1.65;
+  --f-leading-prose: 1.8;
+
+  --f-tracking-display: -0.035em;
+  --f-tracking-heading: -0.025em;
+  --f-tracking-section: -0.02em;
+  --f-tracking-eyebrow: 0.02em;
+
+  /* ---- Spacing (4px base) ------------------------------------------- */
+  --f-space-1: 4px;
+  --f-space-2: 8px;
+  --f-space-3: 12px;
+  --f-space-4: 16px;
+  --f-space-5: 20px;
+  --f-space-6: 24px;
+  --f-space-7: 28px;
+  --f-space-8: 32px;
+  --f-space-10: 40px;
+  --f-space-12: 48px;
+  --f-space-14: 56px;
+
+  --f-page-max: 1440px;
+  --f-page-gutter: 48px;
+  --f-header-height: 76px;
+  --f-nav-height: 49px;
+  --f-control-height: 44px;
+  --f-search-height: 46px;
+
+  /* ---- Shape -------------------------------------------------------- */
+  --f-radius-sm: 7px;
+  --f-radius-md: 8px;
+  --f-radius: 10px; /* images, cards */
+  --f-radius-lg: 12px; /* panels (bid box) */
+  --f-radius-xl: 16px; /* hero band, dialogs */
+  --f-radius-pill: 999px;
+
+  /* ---- Elevation ---------------------------------------------------- */
+  --f-shadow-dialog: 0 12px 50px rgb(0 0 0 / 13%);
+  --f-shadow-toast: 0 5px 20px rgb(0 0 0 / 13%);
+  --f-shadow-raised: 0 1px 2px rgb(0 0 0 / 8%);
+
+  /* ---- Focus -------------------------------------------------------- */
+  --f-focus-ring: 2px solid var(--f-color-focus);
+  --f-focus-offset: 3px;
+
+  /* ---- Motion ------------------------------------------------------- */
+  --f-duration: 160ms;
+  --f-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- Layers ------------------------------------------------------- */
+  --f-z-header: 10;
+  --f-z-dialog: 30;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --f-page-gutter: 22px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --f-page-gutter: 17px;
+    --f-text-display: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --f-duration: 0ms;
+  }
+}

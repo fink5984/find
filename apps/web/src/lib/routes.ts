@@ -1,0 +1,44 @@
+import type { Locale } from "@/i18n/config";
+
+type QueryValue = string | number | undefined | null;
+
+/** Builds "?a=1&b=2", omitting empty values and default values passed in `defaults`. */
+export function qs(params: Record<string, QueryValue>, defaults: Record<string, QueryValue> = {}): string {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    if (defaults[key] !== undefined && String(defaults[key]) === String(value)) continue;
+    sp.set(key, String(value));
+  }
+  const s = sp.toString();
+  return s ? `?${s}` : "";
+}
+
+const seg = encodeURIComponent;
+
+/** Single place that knows the public URL structure. */
+export const routes = {
+  home: (l: Locale) => `/${l}`,
+  lots: (l: Locale, q: Record<string, QueryValue> = {}) => `/${l}/lots${qs(q, { page: 1, sort: "catalog", when: "upcoming" })}`,
+  auctions: (l: Locale, q: Record<string, QueryValue> = {}) => `/${l}/auctions${qs(q, { page: 1, when: "upcoming" })}`,
+  houses: (l: Locale) => `/${l}/houses`,
+  house: (l: Locale, house: string) => `/${l}/houses/${seg(house)}`,
+  auction: (l: Locale, house: string, auction: string, q: Record<string, QueryValue> = {}) =>
+    `/${l}/houses/${seg(house)}/auctions/${seg(auction)}${qs(q, { page: 1, sort: "catalog" })}`,
+  lot: (l: Locale, house: string, auction: string, lotNumber: string) => `/${l}/houses/${seg(house)}/auctions/${seg(auction)}/lots/${seg(lotNumber)}`,
+};
+
+/** House workspace URLs. */
+export const ws = {
+  root: (l: Locale) => `/${l}/manage`,
+  house: (l: Locale, h: string) => `/${l}/manage/${seg(h)}`,
+  section: (l: Locale, h: string, section: "auctions" | "catalogs" | "bidders" | "team" | "settings" | "activity") => `/${l}/manage/${seg(h)}/${section}`,
+  newAuction: (l: Locale, h: string) => `/${l}/manage/${seg(h)}/auctions/new`,
+  auction: (l: Locale, h: string, a: string, tab?: "catalog" | "import" | "media" | "publish" | "preview") => `/${l}/manage/${seg(h)}/auctions/${seg(a)}${tab ? `/${tab}` : ""}`,
+};
+
+/** Same-origin API paths used from the browser. */
+export const apiPath = {
+  house: (h: string) => `/api/v1/manage/houses/${seg(h)}`,
+  auction: (h: string, a: string) => `/api/v1/manage/houses/${seg(h)}/auctions/${seg(a)}`,
+};

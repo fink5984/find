@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build, e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17
+        # Throwaway credentials for an ephemeral CI container — not secrets.
+        env:
+          POSTGRES_USER: find
+          POSTGRES_PASSWORD: find_ci_only
+          POSTGRES_DB: find_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U find -d find_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      CI: "true"
+      # Dedicated test database only; there is no development/production database in CI.
+      TEST_DATABASE_URL: postgresql://find:find_ci_only@localhost:5432/find_test?schema=public
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages (contracts, config, db + Prisma client)
+        run: pnpm build:packages
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Integration tests (PostgreSQL)
+        run: pnpm test:integration
+
+      - name: Build apps
+        run: pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @find/web exec playwright install --with-deps chromium
+
+      - name: E2E smoke (desktop + 390px)
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

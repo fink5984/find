@@ -1,0 +1,925 @@
+// FIND — schema (packages 01 + 02).
+//
+// Conventions (see docs/DB_SCHEMA.md):
+// - Internal immutable UUID primary keys (UUIDv7 for domain rows; auth rows get UUIDs from the
+//   auth library). Public URLs use slugs / lot numbers.
+// - Every tenant-owned row carries house_id. Child rows reference their parent through a
+//   composite (id, house_id) foreign key so a row can never be attached to another house's parent.
+// - Money: integer minor units (BIGINT). Currency: ISO 4217 on the auction (one currency per sale).
+//   Rates (buyer's premium, tax): integer basis points (1% = 100 bps).
+// - Time: TIMESTAMPTZ (UTC). Display timezone: IANA name.
+// - CHECK constraints live in the migration SQL (Prisma does not model them).
+// - No bids / proxy bids yet — the bid engine arrives in package 03.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  runtime             = "nodejs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Enums
+ */
+/**
+ * =====================================================================
+ */
+
+/// Publication workflow for house profiles and lots. Only PUBLISHED is ever public.
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+
+  @@map("publication_status")
+}
+
+/// Auction publication lifecycle (package 02). Separate from the execution state (run_state).
+enum AuctionPublicationStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  CANCELLED
+  ARCHIVED
+
+  @@map("auction_publication_status")
+}
+
+/// Auction execution state — owned by the future bidding/auction-operations modules (package 03+).
+enum AuctionRunState {
+  UPCOMING
+  OPEN
+  PAUSED
+  CLOSED
+
+  @@map("auction_run_state")
+}
+
+enum AuctionFormat {
+  LIVE
+  TIMED
+
+  @@map("auction_format")
+}
+
+/// What the configured tax rate applies to.
+enum TaxBase {
+  NONE
+  PREMIUM
+  HAMMER_AND_PREMIUM
+
+  @@map("tax_base")
+}
+
+/// Lot lifecycle (docs/ARCHITECTURE.md). Transitions are owned by the future bidding module.
+enum LotStatus {
+  QUEUED
+  OPEN
+  PAUSED
+  SOLD
+  UNSOLD
+  WITHDRAWN
+
+  @@map("lot_status")
+}
+
+enum PlatformRole {
+  USER
+  SUPER_ADMIN
+
+  @@map("platform_role")
+}
+
+enum UserStatus {
+  ACTIVE
+  DEACTIVATED
+
+  @@map("user_status")
+}
+
+enum HouseStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("house_status")
+}
+
+/// Staff roles inside one auction house. "Buyer" is not a role: every user can be a buyer.
+enum HouseRole {
+  OWNER
+  MANAGER
+  CATALOG_EDITOR
+  AUCTIONEER
+  SUPPORT
+  READ_ONLY
+
+  @@map("house_role")
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  REMOVED
+
+  @@map("membership_status")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+
+  @@map("invitation_status")
+}
+
+enum MediaStatus {
+  PENDING
+  READY
+  REJECTED
+  DELETED
+
+  @@map("media_status")
+}
+
+enum ImportStatus {
+  UPLOADED
+  MAPPED
+  COMMITTED
+  FAILED
+  CANCELLED
+
+  @@map("import_status")
+}
+
+enum RegistrationStatus {
+  PENDING
+  INFO_REQUESTED
+  APPROVED
+  DECLINED
+  SUSPENDED
+  REVOKED
+  WITHDRAWN
+
+  @@map("registration_status")
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  CAPTURED
+  FAILED
+
+  @@map("email_status")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Identity (tables used by the Better Auth library + our extensions)
+ */
+/**
+ * =====================================================================
+ */
+
+model User {
+  id              String       @id @db.Uuid
+  name            String       @db.VarChar(120)
+  email           String       @unique @db.VarChar(254)
+  emailVerified   Boolean      @default(false) @map("email_verified")
+  image           String?      @db.VarChar(500)
+  /// Never settable through sign-up or profile endpoints.
+  platformRole    PlatformRole @default(USER) @map("platform_role")
+  status          UserStatus   @default(ACTIVE)
+  deactivatedAt   DateTime?    @map("deactivated_at") @db.Timestamptz(3)
+  preferredLocale String?      @map("preferred_locale") @db.VarChar(5)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions      Session[]
+  accounts      Account[]
+  memberships   HouseMembership[]
+  registrations BidderRegistration[]
+
+  @@map("app_user")
+}
+
+model Session {
+  id        String   @id @db.Uuid
+  /// Opaque session token (the cookie value is a signed form of it).
+  token     String   @unique @db.VarChar(255)
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address") @db.VarChar(64)
+  userAgent String?  @map("user_agent") @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_session")
+}
+
+/// Credential / provider accounts. `password` holds the library's salted scrypt hash, never plaintext.
+model Account {
+  id                    String    @id @db.Uuid
+  accountId             String    @map("account_id") @db.VarChar(255)
+  providerId            String    @map("provider_id") @db.VarChar(64)
+  userId                String    @map("user_id") @db.Uuid
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?   @db.VarChar(500)
+  password              String?   @db.VarChar(500)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_account")
+}
+
+/// One-time verification values (email verification, password reset), managed by the auth library.
+model Verification {
+  id         String   @id @db.Uuid
+  identifier String   @db.VarChar(255)
+  value      String   @db.VarChar(500)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("auth_verification")
+}
+
+/// Rate-limit counters for auth endpoints (shared across API instances).
+model RateLimit {
+  id          String @id @db.Uuid
+  key         String @unique @db.VarChar(255)
+  count       Int
+  /// Epoch milliseconds (double precision keeps it a JS number; exact up to 2^53).
+  lastRequest Float  @map("last_request")
+
+  @@map("auth_rate_limit")
+}
+
+/// Per-account failed sign-in tracking (brute-force protection across IP addresses).
+model LoginThrottle {
+  /// SHA-256 of the normalised email — the address itself is not stored here.
+  emailHash   String    @id @map("email_hash") @db.Char(64)
+  failures    Int       @default(0)
+  windowStart DateTime  @map("window_start") @db.Timestamptz(3)
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(3)
+
+  @@map("auth_login_throttle")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Tenancy
+ */
+/**
+ * =====================================================================
+ */
+
+model AuctionHouse {
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  slug                 String               @unique @db.VarChar(80)
+  name                 String               @db.VarChar(160)
+  description          String?
+  city                 String?              @db.VarChar(120)
+  /// ISO 3166-1 alpha-2
+  countryCode          String?              @map("country_code") @db.Char(2)
+  /// IANA timezone, e.g. "Asia/Jerusalem"
+  timezone             String               @db.VarChar(64)
+  websiteUrl           String?              @map("website_url") @db.VarChar(300)
+  /// ISO 4217 default for new auctions.
+  defaultCurrency      String               @default("ILS") @map("default_currency") @db.Char(3)
+  /// Public profile visibility.
+  publicationStatus    PublicationStatus    @default(DRAFT) @map("publication_status")
+  /// Platform-level operational status. SUSPENDED houses are hidden publicly and read-only for staff.
+  status               HouseStatus          @default(ACTIVE)
+  suspendedAt          DateTime?            @map("suspended_at") @db.Timestamptz(3)
+  /// Staff-only reason, never public.
+  suspendedReason      String?              @map("suspended_reason") @db.VarChar(500)
+  /**
+   * Phase 02.5 — historical import provenance (internal; never in public DTOs).
+   */
+  /// True for a business profile imported from an external historical source (not an active FIND seller).
+  isExternalHistorical Boolean              @default(false) @map("is_external_historical")
+  sourceProvider       String?              @map("source_provider") @db.VarChar(40)
+  sourceHouseId        String?              @map("source_house_id") @db.VarChar(80)
+  sourceUrl            String?              @map("source_url") @db.VarChar(500)
+  /// Content reuse rights for imported content; null for native FIND houses.
+  rightsStatus         ContentRightsStatus? @map("rights_status")
+  /// Where the authorization is recorded (agreement / e-mail reference), never the document itself.
+  rightsReference      String?              @map("rights_reference") @db.VarChar(500)
+  /// Original multilingual texts as published by the source: { he: {...}, en: {...} }.
+  sourceContent        Json?                @map("source_content")
+  sourceDataHash       String?              @map("source_data_hash") @db.Char(64)
+  importBatchId        String?              @map("import_batch_id") @db.Uuid
+  importedAt           DateTime?            @map("imported_at") @db.Timestamptz(3)
+  lastSyncedAt         DateTime?            @map("last_synced_at") @db.Timestamptz(3)
+  /// Public logo of the house (a READY media asset of this same house).
+  logoAssetId          String?              @map("logo_asset_id") @db.Uuid
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  logoAsset     MediaAsset?  @relation("HouseLogo", fields: [logoAssetId], references: [id], onDelete: Restrict)
+  auctions      Auction[]
+  lots          Lot[]
+  images        LotImage[]
+  memberships   HouseMembership[]
+  invitations   HouseInvitation[]
+  media         MediaAsset[]
+  imports       CatalogImport[]
+  registrations BidderRegistration[]
+
+  @@unique([sourceProvider, sourceHouseId])
+  @@index([publicationStatus, name])
+  @@map("auction_house")
+}
+
+model HouseMembership {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  houseId     String           @map("house_id") @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  role        HouseRole
+  status      MembershipStatus @default(ACTIVE)
+  invitedById String?          @map("invited_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  house AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([houseId, userId])
+  @@index([userId, status])
+  @@map("house_membership")
+}
+
+model HouseInvitation {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  houseId      String           @map("house_id") @db.Uuid
+  /// Lower-cased.
+  email        String           @db.VarChar(254)
+  role         HouseRole
+  /// SHA-256 of the random invitation token; the token itself is only ever in the emailed link.
+  tokenHash    String           @unique @map("token_hash") @db.Char(64)
+  status       InvitationStatus @default(PENDING)
+  invitedById  String?          @map("invited_by_id") @db.Uuid
+  expiresAt    DateTime         @map("expires_at") @db.Timestamptz(3)
+  acceptedAt   DateTime?        @map("accepted_at") @db.Timestamptz(3)
+  acceptedById String?          @map("accepted_by_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  house AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+
+  @@index([houseId, status])
+  @@index([email, status])
+  @@map("house_invitation")
+}
+
+model Category {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique @db.VarChar(80)
+  nameHe    String   @map("name_he") @db.VarChar(120)
+  nameEn    String   @map("name_en") @db.VarChar(120)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lots Lot[]
+
+  @@map("category")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Catalogue
+ */
+/**
+ * =====================================================================
+ */
+
+model Auction {
+  id                   String                   @id @default(uuid(7)) @db.Uuid
+  houseId              String                   @map("house_id") @db.Uuid
+  /// Unique within the house.
+  slug                 String                   @db.VarChar(80)
+  /// House-assigned auction number (e.g. "112"), unique within the house when set.
+  auctionNumber        String?                  @map("auction_number") @db.VarChar(20)
+  title                String                   @db.VarChar(200)
+  subtitle             String?                  @db.VarChar(250)
+  description          String?
+  coverAssetId         String?                  @map("cover_asset_id") @db.Uuid
+  format               AuctionFormat
+  publicationStatus    AuctionPublicationStatus @default(DRAFT) @map("publication_status")
+  runState             AuctionRunState          @default(UPCOMING) @map("run_state")
+  /// When SCHEDULED: the time the auction becomes public.
+  publishAt            DateTime?                @map("publish_at") @db.Timestamptz(3)
+  publishedAt          DateTime?                @map("published_at") @db.Timestamptz(3)
+  startsAt             DateTime                 @map("starts_at") @db.Timestamptz(3)
+  /// Timed auctions only.
+  endsAt               DateTime?                @map("ends_at") @db.Timestamptz(3)
+  previewStartsAt      DateTime?                @map("preview_starts_at") @db.Timestamptz(3)
+  previewEndsAt        DateTime?                @map("preview_ends_at") @db.Timestamptz(3)
+  /// IANA display timezone.
+  timezone             String                   @db.VarChar(64)
+  /// ISO 4217 — the single bidding currency of this sale.
+  currency             String                   @db.Char(3)
+  location             String?                  @db.VarChar(200)
+  /// Buyer's premium, basis points (2500 = 25%).
+  buyerPremiumBps      Int                      @default(0) @map("buyer_premium_bps")
+  /// Tax (VAT) rate, basis points.
+  taxRateBps           Int                      @default(0) @map("tax_rate_bps")
+  taxBase              TaxBase                  @default(PREMIUM) @map("tax_base")
+  /// Incremented whenever premium/tax settings change (history kept in audit_event).
+  feeVersion           Int                      @default(1) @map("fee_version")
+  terms                String?
+  shippingInfo         String?                  @map("shipping_info")
+  collectionInfo       String?                  @map("collection_info")
+  /// Public business contact text for this sale (house-provided; not personal data of bidders).
+  contactInfo          String?                  @map("contact_info") @db.VarChar(1000)
+  registrationRequired Boolean                  @default(true) @map("registration_required")
+  registrationNotes    String?                  @map("registration_notes")
+  registrationClosesAt DateTime?                @map("registration_closes_at") @db.Timestamptz(3)
+  /// Default increment table: [{ "fromMinor": "0", "incrementMinor": "1000" }, …] (validated by the API).
+  biddingRules         Json?                    @map("bidding_rules")
+  createdById          String?                  @map("created_by_id") @db.Uuid
+  updatedById          String?                  @map("updated_by_id") @db.Uuid
+  /**
+   * Phase 02.5 — historical import provenance (internal). Historical sales are CLOSED and never
+   * take registrations, bids or FIND fees.
+   */
+  isExternalHistorical Boolean                  @default(false) @map("is_external_historical")
+  sourceProvider       String?                  @map("source_provider") @db.VarChar(40)
+  sourceHouseId        String?                  @map("source_house_id") @db.VarChar(80)
+  sourceAuctionId      String?                  @map("source_auction_id") @db.VarChar(80)
+  sourceUrl            String?                  @map("source_url") @db.VarChar(500)
+  /// Original texts and catalogue header as published: names per language, part, hours, raw number…
+  sourceContent        Json?                    @map("source_content")
+  sourceDataHash       String?                  @map("source_data_hash") @db.Char(64)
+  importBatchId        String?                  @map("import_batch_id") @db.Uuid
+  importedAt           DateTime?                @map("imported_at") @db.Timestamptz(3)
+  lastSyncedAt         DateTime?                @map("last_synced_at") @db.Timestamptz(3)
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  house         AuctionHouse              @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  coverAsset    MediaAsset?               @relation("AuctionCover", fields: [coverAssetId, houseId], references: [id, houseId], onDelete: Restrict)
+  lots          Lot[]
+  imports       CatalogImport[]
+  registrations BidderRegistration[]
+  publications  AuctionPublicationEvent[]
+
+  @@unique([houseId, slug])
+  @@unique([houseId, auctionNumber])
+  /// Target of composite FKs from lot, catalog_import, bidder_registration.
+  @@unique([id, houseId])
+  @@unique([sourceProvider, sourceHouseId, sourceAuctionId])
+  @@index([importBatchId])
+  @@index([publicationStatus, startsAt])
+  @@index([houseId, startsAt])
+  @@index([publicationStatus, publishAt])
+  @@map("auction")
+}
+
+model Lot {
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  houseId              String                @map("house_id") @db.Uuid
+  auctionId            String                @map("auction_id") @db.Uuid
+  /// Catalogue number, upper-case, e.g. "24" or "24A". Unique within the auction.
+  lotNumber            String                @map("lot_number") @db.VarChar(8)
+  /// Catalogue order within the auction.
+  sortOrder            Int                   @map("sort_order")
+  title                String                @db.VarChar(250)
+  subtitle             String?               @db.VarChar(250)
+  /// Plain text with line breaks (rendered escaped; no HTML stored).
+  description          String?
+  conditionReport      String?               @map("condition_report")
+  provenance           String?
+  tags                 String[]              @default([])
+  categoryId           String?               @map("category_id") @db.Uuid
+  /// Opening price in minor units of auction.currency.
+  startingPriceMinor   BigInt                @map("starting_price_minor")
+  estimateLowMinor     BigInt?               @map("estimate_low_minor")
+  estimateHighMinor    BigInt?               @map("estimate_high_minor")
+  /// CONFIDENTIAL — never selected by public queries.
+  reservePriceMinor    BigInt?               @map("reserve_price_minor")
+  /// CONFIDENTIAL staff notes.
+  internalNotes        String?               @map("internal_notes")
+  /// Reference in the house's own (ERP) system.
+  externalRef          String?               @map("external_ref") @db.VarChar(100)
+  status               LotStatus             @default(QUEUED)
+  publicationStatus    PublicationStatus     @default(DRAFT) @map("publication_status")
+  publishedAt          DateTime?             @map("published_at") @db.Timestamptz(3)
+  createdById          String?               @map("created_by_id") @db.Uuid
+  updatedById          String?               @map("updated_by_id") @db.Uuid
+  /**
+   * Phase 02.5 — historical result + provenance (internal).
+   */
+  /// Result as published by the source (finer than `status`: CANCELLED / RESULT_UNKNOWN).
+  resultStatus         ExternalResultStatus? @map("result_status")
+  /// Price the source published for a sold lot, minor units of auction.currency. Never inferred.
+  soldPriceMinor       BigInt?               @map("sold_price_minor")
+  /// What soldPriceMinor represents; UNSPECIFIED when the source does not say.
+  soldPriceBasis       SoldPriceBasis?       @map("sold_price_basis")
+  soldAt               DateTime?             @map("sold_at") @db.Timestamptz(3)
+  bidCount             Int?                  @map("bid_count")
+  isExternalHistorical Boolean               @default(false) @map("is_external_historical")
+  sourceProvider       String?               @map("source_provider") @db.VarChar(40)
+  sourceHouseId        String?               @map("source_house_id") @db.VarChar(80)
+  sourceAuctionId      String?               @map("source_auction_id") @db.VarChar(80)
+  sourceLotId          String?               @map("source_lot_id") @db.VarChar(80)
+  sourceUrl            String?               @map("source_url") @db.VarChar(500)
+  /// Original texts per language, raw lot number, source category, unmapped fields.
+  sourceContent        Json?                 @map("source_content")
+  sourceDataHash       String?               @map("source_data_hash") @db.Char(64)
+  importBatchId        String?               @map("import_batch_id") @db.Uuid
+  importedAt           DateTime?             @map("imported_at") @db.Timestamptz(3)
+  lastSyncedAt         DateTime?             @map("last_synced_at") @db.Timestamptz(3)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  house    AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  /// Composite FK: the auction must belong to the same house as the lot.
+  auction  Auction      @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  category Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  images   LotImage[]
+
+  @@unique([auctionId, lotNumber])
+  @@unique([auctionId, sortOrder])
+  /// Target of the composite FK from lot_image(lot_id, house_id).
+  @@unique([id, houseId])
+  @@unique([sourceProvider, sourceHouseId, sourceAuctionId, sourceLotId])
+  @@index([houseId])
+  @@index([categoryId])
+  @@index([publicationStatus, auctionId, sortOrder])
+  @@index([houseId, externalRef])
+  @@index([importBatchId])
+  @@map("lot")
+}
+
+model LotImage {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  houseId    String   @map("house_id") @db.Uuid
+  lotId      String   @map("lot_id") @db.Uuid
+  /// Uploaded asset (null for seed placeholders).
+  assetId    String?  @map("asset_id") @db.Uuid
+  /// 0 = primary image.
+  position   Int
+  /// Public display derivative, relative to MEDIA_BASE_URL.
+  storageKey String   @map("storage_key") @db.VarChar(300)
+  /// Public thumbnail derivative (null for seed placeholders).
+  thumbKey   String?  @map("thumb_key") @db.VarChar(300)
+  width      Int
+  height     Int
+  altText    String?  @map("alt_text") @db.VarChar(300)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  house AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  /// Composite FK: the image must belong to the same house as the lot.
+  lot   Lot          @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Cascade)
+  asset MediaAsset?  @relation(fields: [assetId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@unique([lotId, position])
+  @@unique([lotId, assetId])
+  @@index([houseId])
+  @@index([assetId])
+  @@map("lot_image")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Media
+ */
+/**
+ * =====================================================================
+ */
+
+/// An uploaded file. Binary data lives in object storage, never in PostgreSQL.
+model MediaAsset {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  houseId          String      @map("house_id") @db.Uuid
+  uploadedById     String?     @map("uploaded_by_id") @db.Uuid
+  status           MediaStatus @default(PENDING)
+  originalFilename String      @map("original_filename") @db.VarChar(255)
+  /// Declared by the client; the server re-detects the real type from the bytes.
+  contentType      String      @map("content_type") @db.VarChar(100)
+  byteSize         Int         @map("byte_size")
+  sha256           String?     @db.Char(64)
+  /// Private key of the preserved original.
+  originalKey      String      @map("original_key") @db.VarChar(300)
+  /// Public derivatives (set only after validation).
+  displayKey       String?     @map("display_key") @db.VarChar(300)
+  thumbKey         String?     @map("thumb_key") @db.VarChar(300)
+  width            Int?
+  height           Int?
+  rejectReason     String?     @map("reject_reason") @db.VarChar(300)
+  processedAt      DateTime?   @map("processed_at") @db.Timestamptz(3)
+  /// Phase 02.5: original location of an imported image (internal provenance, never served).
+  sourceUrl        String?     @map("source_url") @db.VarChar(1000)
+  importBatchId    String?     @map("import_batch_id") @db.Uuid
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  house         AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  lotImages     LotImage[]
+  coverAuctions Auction[]    @relation("AuctionCover")
+  logoHouses    AuctionHouse[] @relation("HouseLogo")
+
+  @@unique([id, houseId])
+  @@index([houseId, status, createdAt])
+  /// Content de-duplication of imported images within a house.
+  @@index([houseId, sha256])
+  @@index([importBatchId])
+  @@map("media_asset")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Catalogue import
+ */
+/**
+ * =====================================================================
+ */
+
+model CatalogImport {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  houseId        String       @map("house_id") @db.Uuid
+  auctionId      String       @map("auction_id") @db.Uuid
+  createdById    String?      @map("created_by_id") @db.Uuid
+  status         ImportStatus @default(UPLOADED)
+  filename       String       @db.VarChar(255)
+  /// SHA-256 of the uploaded file, used to warn about repeated imports.
+  fileHash       String       @map("file_hash") @db.Char(64)
+  format         String       @db.VarChar(8)
+  headerRowIndex Int          @map("header_row_index")
+  headers        Json
+  /// Parsed cell values (strings) of the data rows. Parsed once; the file is not kept.
+  rows           Json
+  mapping        Json?
+  options        Json?
+  summary        Json?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  committedAt    DateTime?    @map("committed_at") @db.Timestamptz(3)
+
+  house   AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  auction Auction      @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Cascade)
+
+  @@index([auctionId, createdAt])
+  @@index([auctionId, fileHash])
+  @@map("catalog_import")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Participation (bidder approvals)
+ */
+/**
+ * =====================================================================
+ */
+
+model BidderRegistration {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  houseId           String             @map("house_id") @db.Uuid
+  auctionId         String             @map("auction_id") @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  status            RegistrationStatus @default(PENDING)
+  /// Maximum total the bidder may commit, minor units of the auction currency (null = no limit set).
+  biddingLimitMinor BigInt?            @map("bidding_limit_minor")
+  /// Visible to the buyer and staff.
+  buyerMessage      String?            @map("buyer_message") @db.VarChar(2000)
+  /// Message from staff shown to the buyer (e.g. information requested).
+  staffMessage      String?            @map("staff_message") @db.VarChar(2000)
+  /// Staff-only note, never shown to the buyer.
+  internalNote      String?            @map("internal_note") @db.VarChar(2000)
+  decidedById       String?            @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime?          @map("decided_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  house   AuctionHouse              @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  auction Auction                   @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  user    User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  events  BidderRegistrationEvent[]
+
+  @@unique([auctionId, userId])
+  @@unique([id, houseId])
+  @@index([houseId, status])
+  @@index([userId])
+  @@map("bidder_registration")
+}
+
+model BidderRegistrationEvent {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  registrationId    String              @map("registration_id") @db.Uuid
+  houseId           String              @map("house_id") @db.Uuid
+  actorUserId       String?             @map("actor_user_id") @db.Uuid
+  fromStatus        RegistrationStatus? @map("from_status")
+  toStatus          RegistrationStatus  @map("to_status")
+  biddingLimitMinor BigInt?             @map("bidding_limit_minor")
+  note              String?             @db.VarChar(2000)
+  occurredAt        DateTime            @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  registration BidderRegistration @relation(fields: [registrationId, houseId], references: [id, houseId], onDelete: Cascade)
+
+  @@index([registrationId, occurredAt])
+  @@map("bidder_registration_event")
+}
+
+/**
+ * =====================================================================
+ */
+/**
+ * Publication history, audit, email outbox
+ */
+/**
+ * =====================================================================
+ */
+
+model AuctionPublicationEvent {
+  id          String                   @id @default(uuid(7)) @db.Uuid
+  auctionId   String                   @map("auction_id") @db.Uuid
+  houseId     String                   @map("house_id") @db.Uuid
+  actorUserId String?                  @map("actor_user_id") @db.Uuid
+  fromStatus  AuctionPublicationStatus @map("from_status")
+  toStatus    AuctionPublicationStatus @map("to_status")
+  /// Lots made public by this event (when publishing).
+  lotCount    Int?                     @map("lot_count")
+  note        String?                  @db.VarChar(500)
+  occurredAt  DateTime                 @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  auction Auction @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Cascade)
+
+  @@index([auctionId, occurredAt])
+  @@map("auction_publication_event")
+}
+
+/// Append-only audit trail of sensitive actions. Metadata never contains secrets or tokens.
+model AuditEvent {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  houseId     String?  @map("house_id") @db.Uuid
+  action      String   @db.VarChar(80)
+  targetType  String   @map("target_type") @db.VarChar(40)
+  targetId    String?  @map("target_id") @db.VarChar(64)
+  requestId   String?  @map("request_id") @db.VarChar(64)
+  metadata    Json?
+
+  @@index([houseId, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([action, occurredAt])
+  @@map("audit_event")
+}
+
+/// Outgoing email. With the "capture" transport (development/test) the body is kept so links can
+/// be followed locally; with SMTP the body is not persisted.
+model OutboundEmail {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  toAddress String      @map("to_address") @db.VarChar(254)
+  template  String      @db.VarChar(50)
+  subject   String      @db.VarChar(250)
+  bodyText  String?     @map("body_text")
+  status    EmailStatus @default(QUEUED)
+  error     String?     @db.VarChar(500)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt    DateTime?   @map("sent_at") @db.Timestamptz(3)
+
+  @@index([toAddress, createdAt])
+  @@map("outbound_email")
+}
+
+/**
+ * ------------------------------------------------------------------
+ */
+/**
+ * Phase 02.5 — historical auction data import
+ */
+/**
+ * ------------------------------------------------------------------
+ */
+
+/// Reuse rights for externally sourced content. Only AUTHORIZED content may be persisted/published.
+enum ContentRightsStatus {
+  UNVERIFIED
+  AUTHORIZED
+  RESTRICTED
+  REVOKED
+
+  @@map("content_rights_status")
+}
+
+/// Lot result as published by the source.
+enum ExternalResultStatus {
+  SOLD
+  UNSOLD
+  WITHDRAWN
+  CANCELLED
+  RESULT_UNKNOWN
+
+  @@map("external_result_status")
+}
+
+/// What a published sold price represents.
+enum SoldPriceBasis {
+  HAMMER
+  HAMMER_PLUS_PREMIUM
+  UNSPECIFIED
+
+  @@map("sold_price_basis")
+}
+
+enum HistoricalImportStatus {
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+  INTERRUPTED
+  BLOCKED
+
+  @@map("historical_import_status")
+}
+
+/// One CLI run (discover, dry-run, import, retry, verify, rollback, cleanup). Runs of one import
+/// share a batch id; `checkpoint` lists completed source auctions so an interrupted batch resumes.
+model HistoricalImportJob {
+  id                  String                 @id @default(uuid(7)) @db.Uuid
+  batchId             String                 @map("batch_id") @db.Uuid
+  command             String                 @db.VarChar(40)
+  sourceProvider      String                 @map("source_provider") @db.VarChar(40)
+  /// Source house codes in scope (e.g. ["tiferet"]).
+  houseCodes          String[]               @map("house_codes")
+  dryRun              Boolean                @default(false) @map("dry_run")
+  status              HistoricalImportStatus @default(RUNNING)
+  startedAt           DateTime               @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt          DateTime?              @map("finished_at") @db.Timestamptz(3)
+  auctionsDiscovered  Int                    @default(0) @map("auctions_discovered")
+  auctionsImported    Int                    @default(0) @map("auctions_imported")
+  lotsDiscovered      Int                    @default(0) @map("lots_discovered")
+  lotsImported        Int                    @default(0) @map("lots_imported")
+  resultsImported     Int                    @default(0) @map("results_imported")
+  imagesImported      Int                    @default(0) @map("images_imported")
+  imagesFailed        Int                    @default(0) @map("images_failed")
+  recordsSkipped      Int                    @default(0) @map("records_skipped")
+  duplicatesPrevented Int                    @default(0) @map("duplicates_prevented")
+  /// Bytes written to object storage by this run (originals + derivatives), measured.
+  bytesStored         BigInt                 @default(0) @map("bytes_stored")
+  /// { completedAuctions: ["tiferet/70034", …] }
+  checkpoint          Json?
+  /// Rights / authorization blockers found by this run.
+  rightsBlockers      Json?                  @map("rights_blockers")
+  error               String?                @db.VarChar(2000)
+
+  issues HistoricalImportIssue[]
+
+  @@index([batchId, startedAt])
+  @@index([status, startedAt])
+  @@map("historical_import_job")
+}
+
+/// A failed or skipped record (auction / lot / image), retried by `retry-failed` / `retry-images`.
+model HistoricalImportIssue {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  jobId      String    @map("job_id") @db.Uuid
+  batchId    String    @map("batch_id") @db.Uuid
+  /// HOUSE | AUCTION | LOT | IMAGE
+  kind       String    @db.VarChar(12)
+  /// e.g. "tiferet/70034/32754#2" (house/auction/lot#imagePosition)
+  sourceRef  String    @map("source_ref") @db.VarChar(300)
+  code       String    @db.VarChar(60)
+  message    String    @db.VarChar(1000)
+  attempts   Int       @default(1)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  job HistoricalImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, kind, resolvedAt])
+  @@index([sourceRef])
+  @@map("historical_import_issue")
+}

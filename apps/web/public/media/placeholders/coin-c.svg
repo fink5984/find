@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1200" height="900" role="img" aria-label="coin placeholder">
+  <rect width="400" height="300" fill="#e2e4df"/>
+  <g stroke-linejoin="round" color="#3b3630" transform="translate(200 150) scale(0.86) rotate(-6) translate(-200 -150)"><ellipse cx="200" cy="244" rx="84" ry="11" fill="#2a241e" opacity=".14"/>
+    <circle cx="200" cy="150" r="88" fill="#a9a8a2" stroke="#76756f" stroke-width="3"/>
+    <circle cx="200" cy="150" r="74" fill="none" stroke="#86857f" stroke-width="2" stroke-dasharray="3 5"/>
+    <path d="M176 108c22-10 52 0 56 26 4 30-24 52-50 46-10-2-18-10-20-20 14 8 34 2 38-14 4-18-14-30-24-38z" fill="#86857f"/>
+    <circle cx="200" cy="150" r="88" fill="none" stroke="#cfcec8" stroke-width="2" opacity=".6"/></g>
+</svg>

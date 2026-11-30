@@ -1,0 +1,38 @@
+{
+  "name": "@find/config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared configuration: TypeScript bases, ESLint config, central brand settings.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./eslint": "./eslint.base.mjs",
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tsconfig.node.json": "./tsconfig.node.json"
+  },
+  "files": [
+    "dist",
+    "eslint.base.mjs",
+    "tsconfig.*.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "node -e \"process.exit(0)\""
+  },
+  "devDependencies": {
+    "eslint": "10.16.0",
+    "typescript": "6.0.3"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "globals": "17.14.0",
+    "typescript-eslint": "8.74.0"
+  }
+}

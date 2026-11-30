@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1200" height="900" role="img" aria-label="vase placeholder">
+  <rect width="400" height="300" fill="#e8e3da"/>
+  <g stroke-linejoin="round" color="#3b3630"><ellipse cx="200" cy="256" rx="92" ry="11" fill="#2a241e" opacity=".14"/>
+    <path d="M168 64h64v14c0 10-6 16-6 24 24 14 50 44 50 86 0 44-34 66-76 66s-76-22-76-66c0-42 26-72 50-86 0-8-6-14-6-24z" fill="#b59a72" stroke="#7a6449" stroke-width="2"/>
+    <path d="M136 168c40 14 88 14 128 0" fill="none" stroke="#6f5a42" stroke-width="5" opacity=".55"/>
+    <path d="M140 196c38 12 82 12 120 0" fill="none" stroke="#6f5a42" stroke-width="2" opacity=".45"/>
+    <ellipse cx="200" cy="64" rx="32" ry="7" fill="#5d4c3a"/></g>
+</svg>

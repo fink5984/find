@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1200" height="900" role="img" aria-label="chair placeholder">
+  <rect width="400" height="300" fill="#e8e3da"/>
+  <g stroke-linejoin="round" color="#3b3630"><ellipse cx="200" cy="266" rx="96" ry="11" fill="#2a241e" opacity=".14"/>
+    <path d="M138 52h124v20H138z" fill="#9b6b3f"/>
+    <path d="M144 72h12v90h-12zM244 72h12v90h-12z" fill="#8a5d35"/>
+    <path d="M152 92h96M152 116h96M152 140h96" stroke="#8a5d35" stroke-width="6"/>
+    <path d="M118 160h164v18H118z" fill="#c5a26e"/>
+    <path d="M126 178h12l-6 84h-10zM262 178h12l4 84h-10zM150 178h10v70h-8zM240 178h10l-2 70h-8z" fill="#7a5130"/></g>
+</svg>

@@ -9,6 +9,7 @@ import { LiveCommandService } from "./application/live-commands.service.js";
 import { LiveQueries } from "./application/live-queries.service.js";
 import { LiveSessionService } from "./application/live-session.service.js";
 import { LiveStaffView } from "./application/live-staff-view.service.js";
+import { LiveStats } from "./application/live-stats.js";
 import { LiveHub } from "./events/live-hub.js";
 import { createMediaProvider, MEDIA_PROVIDER } from "./media/media-provider.js";
 
@@ -83,7 +84,8 @@ export class LiveJobs implements OnApplicationBootstrap, OnModuleDestroy {
     LiveStaffView,
     BroadcastService,
     LiveJobs,
+    LiveStats,
   ],
-  exports: [LiveQueries, BroadcastService, LiveHub, LiveCommandService, LiveSessionService, MEDIA_PROVIDER],
+  exports: [LiveQueries, BroadcastService, LiveHub, LiveCommandService, LiveSessionService, LiveStats, MEDIA_PROVIDER],
 })
 export class LiveModule {}

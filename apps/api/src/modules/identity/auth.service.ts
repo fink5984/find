@@ -106,7 +106,11 @@ export class AuthService {
         before: createAuthMiddleware(async (ctx) => {
           // Phase 04.5: public registration can be closed by a platform administrator (registration.open).
           if (ctx.path === "/sign-up/email" && !(await this.settings.platform<boolean>("registration.open"))) {
-            throw new APIError("FORBIDDEN", { message: "REGISTRATION_CLOSED" });
+            // Closed public registration must not break house invitations: an address with a
+            // pending, unexpired invitation may still create its account.
+            const invitedEmail = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+            const invited = invitedEmail ? await db.houseInvitation.findFirst({ where: { email: invitedEmail, status: "PENDING", expiresAt: { gt: new Date() } }, select: { id: true } }) : null;
+            if (!invited) throw new APIError("FORBIDDEN", { message: "REGISTRATION_CLOSED" });
           }
           if (ctx.path !== "/sign-in/email") return;
           const email = typeof ctx.body?.email === "string" ? ctx.body.email : "";

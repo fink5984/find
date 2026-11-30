@@ -1,3 +1,4 @@
+import { LiveModule } from "../live/live.module.js";
 import { Module } from "@nestjs/common";
 import { AuctionEngineModule } from "../auction-engine/auction-engine.module.js";
 import { CatalogModule } from "../catalog/catalog.module.js";
@@ -21,7 +22,7 @@ import { AdminUsersService } from "./users.service.js";
  * stay member-only (no impersonation).
  */
 @Module({
-  imports: [TenancyModule, ManageModule, CatalogModule, AuctionEngineModule, JobsModule],
+  imports: [TenancyModule, ManageModule, CatalogModule, AuctionEngineModule, JobsModule, LiveModule],
   controllers: [AdminController, AdminUsersController, AdminCategoriesController, AdminPricingController, AdminContentController, PublicContentController, AdminSystemController],
   providers: [AdminService, OverviewService, AdminUsersService, AdminCategoriesService, PricingService, ContentService, PlatformAssetsService, SystemService],
   exports: [PricingService],

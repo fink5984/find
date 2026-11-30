@@ -41,6 +41,7 @@ export default async function AuctionWorkspaceLayout({ children, params }: { chi
           { href: ws.auction(locale, houseSlug, auction.slug, "media"), label: tab.media },
           { href: ws.auction(locale, houseSlug, auction.slug, "publish"), label: tab.publish },
           { href: ws.auction(locale, houseSlug, auction.slug, "preview"), label: tab.preview },
+          { href: ws.auction(locale, houseSlug, auction.slug, "bidding"), label: t.adm.rules.title },
           ...(auction.format === "LIVE" ? [{ href: ws.live(locale, houseSlug, auction.slug), label: t.live.nav }] : []),
         ]}
       />

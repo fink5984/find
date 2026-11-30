@@ -13,6 +13,7 @@ import { SearchForm, SiteFooter } from "@find/ui";
 import { AccountActions } from "@/components/AccountActions";
 import { Header } from "@/components/Header";
 import { getMe } from "@/lib/session";
+import { api } from "@/lib/api";
 import { LocaleLink, LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { LOCALE_META, LOCALES, otherLocale } from "@/i18n/config";
 import { resolveLocale } from "@/lib/page";
@@ -45,6 +46,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const other = otherLocale(locale);
   // The header reflects the session; if the API is unreachable the page still renders as a visitor.
   const me = await getMe().catch(() => null);
+  // Phase 04.5 runtime-editable site settings (contact details, legal links); optional.
+  const site = await api.siteConfig().catch(() => null);
 
   return (
     <html lang={locale} dir={LOCALE_META[locale].dir}>
@@ -86,11 +89,23 @@ export default async function LocaleLayout({ children, params }: { children: Rea
               | {t.footer.tagline}
             </>
           }
-          note={t.footer.note}
+          note={
+            <>
+              {t.footer.note}
+              {site?.contactEmail || site?.contactPhone ? (
+                <>
+                  {" "}
+                  · <bdi>{[site.contactEmail, site.contactPhone].filter(Boolean).join(" · ")}</bdi>
+                </>
+              ) : null}
+            </>
+          }
           navLabel={t.a11y.footerNav}
           links={[
             { href: `/${locale}/auctions`, label: t.nav.auctions },
             { href: routes.houses(locale), label: t.nav.houses },
+            ...(site?.termsUrl ? [{ href: site.termsUrl, label: t.footer.terms }] : []),
+            ...(site?.privacyUrl ? [{ href: site.privacyUrl, label: t.footer.privacy }] : []),
           ]}
           linkAs={Link}
         />

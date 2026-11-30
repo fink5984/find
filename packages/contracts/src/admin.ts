@@ -42,8 +42,8 @@ export interface AdminOverviewDto {
   historicalSales: { currency: string; soldLots: number; soldTotal: MoneyDto }[];
   pendingTasks: { code: AdminTaskCode; count: number }[];
   engine: { outboxPending: number; outboxFailed: number; oldestPendingAgeMs: number | null; realtimeListenerConnected: boolean; unexpectedFailures: number };
-  /** Phase 04 live sessions are not part of this build. */
-  liveSessions: { available: false };
+  /** Phase 04 production live sessions (rehearsals and simulations excluded), measured from the database. */
+  liveSessions: { available: true; preparing: number; ready: number; live: number; paused: number; completed: number; broadcastsLive: number; mediaProvider: "livekit" | "disabled" };
   recentActivity: import("./manage.js").AuditEventDto[];
 }
 
@@ -319,8 +319,10 @@ export interface SystemHealthDto {
   outbox: { status: ComponentStatus; enabled: boolean; pending: number; failed: number; leased: number; oldestPendingAgeMs: number | null };
   jobs: { status: ComponentStatus; enabled: boolean; intervalMs: number; lastTickAt: string | null; lastSuccessAt: string | null; lastError: string | null };
   email: { status: ComponentStatus; transport: string; last24h: { sent: number; captured: number; failed: number; queued: number } };
-  liveSessions: { status: "NOT_AVAILABLE" };
-  broadcast: { status: "NOT_AVAILABLE" };
+  /** Running live sessions (all kinds) and the live notification listener of this instance. */
+  liveSessions: { status: ComponentStatus; live: number; paused: number; listenerConnected: boolean };
+  /** Media provider configuration (never secrets) and persisted broadcast states. */
+  broadcast: { status: ComponentStatus; provider: "livekit" | "disabled"; active: number; live: number; reconnecting: number };
 }
 
 /* ------------------------------------------------------------------ */

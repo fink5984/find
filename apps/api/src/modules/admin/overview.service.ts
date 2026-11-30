@@ -4,6 +4,7 @@
  * separately and are never added to FIND sales. Money is grouped by currency, never summed across
  * currencies. No revenue is shown: settlement does not exist yet.
  */
+import { LiveStats } from "../live/application/live-stats.js";
 import { Injectable } from "@nestjs/common";
 import type { AdminOverviewDto, AdminTaskCode, AuditEventDto } from "@find/contracts";
 import { PrismaService } from "../../database/prisma.service.js";
@@ -22,11 +23,13 @@ export class OverviewService {
     private readonly hub: RealtimeHub,
     private readonly metrics: EngineMetrics,
     private readonly audit: AuditService,
+    private readonly live: LiveStats,
   ) {}
 
   async overview(): Promise<AdminOverviewDto> {
     const db = this.prisma.client;
     const now = new Date();
+    const live = await this.live.sessions(true);
     const op = { isExternalHistorical: false, isSandbox: false } as const;
     const [
       housesTotal,
@@ -112,7 +115,7 @@ export class OverviewService {
       historicalSales: historical.map((h) => ({ currency: h.currency, soldLots: Number(h.n), soldTotal: { amountMinor: (h.total ?? 0n).toString(), currency: h.currency } })),
       pendingTasks: tasks.filter((t) => t.count > 0),
       engine: { outboxPending: outbox.pending, outboxFailed: outbox.failed, oldestPendingAgeMs: outbox.oldestPendingAgeMs, realtimeListenerConnected: this.hub.connected, unexpectedFailures: failures },
-      liveSessions: { available: false },
+      liveSessions: { available: true, preparing: live.PREPARING, ready: live.READY, live: live.LIVE, paused: live.PAUSED, completed: live.COMPLETED, broadcastsLive: (await this.live.broadcasts()).live, mediaProvider: this.live.media.name },
       recentActivity: await this.recentAdminActivity(10),
     };
   }

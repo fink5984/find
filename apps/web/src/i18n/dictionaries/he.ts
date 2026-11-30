@@ -1,3 +1,4 @@
+import { heAdmin } from "./he-admin";
 import { heLive } from "./he-live";
 import { heApp } from "./he-app";
 
@@ -36,6 +37,8 @@ export const he = {
   footer: {
     tagline: "כל פריט הוא התחלה של סיפור.",
     note: "גרסת פיתוח",
+    terms: "תנאי שימוש",
+    privacy: "מדיניות פרטיות",
   },
   common: {
     all: "הכול",
@@ -189,6 +192,7 @@ export const he = {
   },
   ...heApp,
   ...heLive,
+  ...heAdmin,
 };
 
 /** Shape every dictionary must satisfy (function signatures included). */

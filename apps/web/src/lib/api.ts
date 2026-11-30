@@ -20,6 +20,8 @@ import type {
   PageDto,
   LiveAuctionListItemDto,
   LiveRoomDto,
+  PublicHomeContentDto,
+  PublicSiteConfigDto,
 } from "@find/contracts";
 
 const API_BASE = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(/\/+$/, "");
@@ -112,6 +114,9 @@ export const api = {
   /** Package 04: running / prepared live auctions and the authoritative live room snapshot. */
   liveAuctions: () => request<LiveAuctionListItemDto[]>("/live-auctions"),
   liveRoom: (house: string, auction: string) => requestOrNotFound<LiveRoomDto>(`/houses/${seg(house)}/auctions/${seg(auction)}/live`),
+  /** Phase 04.5: runtime-editable site settings and home page content (public, non-sensitive). */
+  siteConfig: () => request<PublicSiteConfigDto>("/site/config"),
+  siteHome: (locale: string) => request<PublicHomeContentDto>("/site/home", { locale }),
 };
 
 /* ------------------------------------------------------------------ */

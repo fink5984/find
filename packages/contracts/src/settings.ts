@@ -94,6 +94,7 @@ export const SETTING_GROUPS = [
   "biddingDefaults",
   "bidderDefaults",
   "notifications",
+  "liveDefaults",
   "limits",
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
@@ -219,6 +220,11 @@ export const SETTINGS: readonly SettingDefinition[] = [
   { key: "notifications.staffEmail", scope: "HOUSE", group: "notifications", type: { kind: "text", maxLength: 254, nullable: true, format: "email" }, default: null, edit: H("house.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
   { key: "notifications.staffOnNewRegistration", scope: "HOUSE", group: "notifications", type: { kind: "boolean" }, default: false, edit: H("house.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
   { key: "notifications.bidderRegistrationUpdates", scope: "HOUSE", group: "notifications", type: { kind: "boolean" }, default: true, edit: H("house.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
+  /* ---------------- House: live auction defaults (package 04; applied when a live session is created) ---------------- */
+  { key: "live.autoAdvanceSeconds", scope: "HOUSE", group: "liveDefaults", type: { kind: "int", min: 3, max: 600, nullable: true }, default: null, edit: H("live.manage"), application: "NEW_AUCTIONS", restartRequired: false, audit: "VALUES" },
+  { key: "live.broadcastFailurePolicy", scope: "HOUSE", group: "liveDefaults", type: { kind: "enum", values: ["CONTINUE_WITH_WARNING", "REQUEST_INTERVENTION", "PAUSE_AUCTION"] }, default: "CONTINUE_WITH_WARNING", edit: H("live.manage"), application: "NEW_AUCTIONS", restartRequired: false, audit: "VALUES" },
+  { key: "live.publicBidSources", scope: "HOUSE", group: "liveDefaults", type: { kind: "boolean" }, default: true, edit: H("live.manage"), application: "NEW_AUCTIONS", restartRequired: false, audit: "VALUES" },
+  { key: "live.hallDisplayMode", scope: "HOUSE", group: "liveDefaults", type: { kind: "enum", values: ["IMAGE", "PRICE", "COMBINED", "VIDEO"] }, default: "COMBINED", edit: H("live.manage"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
   /* ---------------- House: platform-controlled limits (super admin only) ---------------- */
   { key: "limits.maxActiveAuctions", scope: "HOUSE", group: "limits", type: { kind: "int", min: 1, max: 10000, nullable: true, unit: "count" }, default: null, inheritsFrom: "limits.defaultMaxActiveAuctions", edit: P("platform.houses"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
   { key: "limits.maxLotsPerAuction", scope: "HOUSE", group: "limits", type: { kind: "int", min: 1, max: 100000, nullable: true, unit: "count" }, default: null, inheritsFrom: "limits.defaultMaxLotsPerAuction", edit: P("platform.houses"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },

@@ -13,6 +13,7 @@ import type { Actor, HouseContext } from "../../identity/guards.js";
 import { OutboxDispatcher } from "../../auction-engine/events/outbox.dispatcher.js";
 import { RealtimeHub } from "../../auction-engine/events/realtime.hub.js";
 import { RulesService } from "../../auction-engine/application/rules.service.js";
+import { SettingsService } from "../../settings/settings.service.js";
 import { uuidv7 } from "../../auction-engine/infrastructure/ids.js";
 import type { Tx } from "../../auction-engine/infrastructure/engine.repository.js";
 import { deriveStatus } from "../domain/live-domain.js";
@@ -40,6 +41,7 @@ export class LiveSessionService {
     private readonly outbox: OutboxDispatcher,
     private readonly realtime: RealtimeHub,
     private readonly hub: LiveHub,
+    private readonly settings: SettingsService,
     @Inject(MEDIA_PROVIDER) private readonly media: MediaProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -80,6 +82,14 @@ export class LiveSessionService {
   /** Shared by production sessions, rehearsals and the simulator. Idempotent per auction. */
   async insertSession(houseId: string, auctionId: string, actorUserId: string, kind: "PRODUCTION" | "REHEARSAL" | "SIMULATION", sourceAuctionId: string | null, input: CreateLiveSessionInput, allLots: boolean): Promise<string> {
     if (input.autoAdvanceSeconds !== undefined && input.autoAdvanceSeconds !== null && (input.autoAdvanceSeconds < 3 || input.autoAdvanceSeconds > 600)) throw invalid("autoAdvanceSeconds", "OUT_OF_RANGE");
+    // House live defaults (Phase 04.5 settings) initialise what the request does not specify.
+    const eff = await this.settings.houseEffective(houseId);
+    const dv = <T>(k: string, fallback: T): T => (eff.get(k)?.value as T | undefined) ?? fallback;
+    input = {
+      autoAdvanceSeconds: input.autoAdvanceSeconds !== undefined ? input.autoAdvanceSeconds : dv<number | null>("live.autoAdvanceSeconds", null),
+      broadcastFailurePolicy: input.broadcastFailurePolicy ?? dv("live.broadcastFailurePolicy", "CONTINUE_WITH_WARNING"),
+      publicBidSources: input.publicBidSources ?? dv("live.publicBidSources", true),
+    };
     const id = uuidv7();
     try {
       await this.prisma.client.$transaction(async (tx) => {

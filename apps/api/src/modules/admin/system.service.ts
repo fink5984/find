@@ -19,6 +19,7 @@ import { RealtimeHub } from "../auction-engine/events/realtime.hub.js";
 import { AuditService } from "../audit/audit.service.js";
 import { LOGIN_THROTTLE } from "../identity/auth.service.js";
 import { JobsService } from "../jobs/jobs.js";
+import { LiveStats } from "../live/application/live-stats.js";
 import { mailTemplates, MailService, MAIL_TEMPLATES } from "../mail/mail.service.js";
 import { STORAGE, type StorageDriver } from "../media/storage.js";
 
@@ -37,6 +38,7 @@ export class SystemService {
     private readonly jobs: JobsService,
     private readonly mail: MailService,
     private readonly audit: AuditService,
+    private readonly live: LiveStats,
     @Inject(STORAGE) private readonly storage: StorageDriver,
   ) {}
 
@@ -65,7 +67,7 @@ export class SystemService {
   }
 
   async health(): Promise<SystemHealthDto> {
-    const [latency, outbox, email] = await Promise.all([this.dbLatency(), this.outbox.health(), this.emailCounts()]);
+    const [latency, outbox, email, sessions, broadcasts] = await Promise.all([this.dbLatency(), this.outbox.health(), this.emailCounts(), this.live.sessions(false), this.live.broadcasts()]);
     const snapshot = this.metrics.snapshot();
     const failures = Object.values(snapshot.failures).reduce((x, y) => x + (y as number), 0);
     const outboxStatus: ComponentStatus = !this.config.engine.outboxEnabled ? "DISABLED" : outbox.failed > 0 || (outbox.oldestPendingAgeMs ?? 0) > OUTBOX_STALE_MS ? "DEGRADED" : "UP";
@@ -79,8 +81,8 @@ export class SystemService {
       outbox: { status: outboxStatus, enabled: this.config.engine.outboxEnabled, ...outbox },
       jobs: { status: this.jobsStatus(), enabled: this.config.jobsEnabled, intervalMs: this.config.jobsIntervalMs, lastTickAt: this.jobs.status.lastTickAt?.toISOString() ?? null, lastSuccessAt: this.jobs.status.lastSuccessAt?.toISOString() ?? null, lastError: this.jobs.status.lastError },
       email: { status: this.config.mail.transport === "capture" ? "DEGRADED" : email.failed > 0 ? "DEGRADED" : "UP", transport: this.config.mail.transport, last24h: email },
-      liveSessions: { status: "NOT_AVAILABLE" },
-      broadcast: { status: "NOT_AVAILABLE" },
+      liveSessions: { status: !this.config.engine.realtimeEnabled ? "DISABLED" : this.live.listenerConnected ? "UP" : "DOWN", live: sessions.LIVE, paused: sessions.PAUSED, listenerConnected: this.live.listenerConnected },
+      broadcast: { status: this.live.media.available ? (broadcasts.reconnecting > 0 ? "DEGRADED" : "UP") : "NOT_CONFIGURED", provider: this.live.media.name, ...broadcasts },
     };
   }
 
@@ -131,7 +133,22 @@ export class SystemService {
         testable: true,
         configuredVia: ["MAIL_TRANSPORT", "SMTP_URL", "MAIL_FROM"],
       },
-      { id: "streaming", status: "NOT_AVAILABLE", configured: false, details: [{ label: "provider", value: "—" }], testable: false, configuredVia: [] },
+      {
+        id: "streaming",
+        status: h.broadcast.status,
+        configured: this.live.media.available,
+        details: [
+          { label: "provider", value: this.live.media.name },
+          // Host only: never the API key or secret.
+          { label: "publicHost", value: this.config.live.livekitPublicUrl ? new URL(this.config.live.livekitPublicUrl).host : "—" },
+          { label: "roomPrefix", value: this.config.live.roomPrefix },
+          { label: "ingress", value: yes(this.config.live.ingressEnabled) },
+          { label: "recording", value: yes(this.config.live.recordingEnabled) },
+          { label: "activeBroadcasts", value: String(h.broadcast.active) },
+        ],
+        testable: this.live.media.available,
+        configuredVia: ["LIVEKIT_URL", "LIVEKIT_PUBLIC_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "LIVEKIT_INGRESS_ENABLED", "LIVEKIT_RECORDING_ENABLED", "LIVE_ROOM_PREFIX"],
+      },
       {
         id: "realtime",
         status: h.realtime.status,
@@ -201,6 +218,10 @@ export class SystemService {
         ok = false;
         code = "EMAIL_SEND_FAILED";
       }
+    } else if (id === "streaming") {
+      const r = await this.live.testProvider();
+      ok = r.ok;
+      code = r.code;
     } else {
       throw invalid("id", "NOT_TESTABLE");
     }

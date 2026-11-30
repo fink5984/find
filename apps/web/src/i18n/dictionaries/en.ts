@@ -1,3 +1,4 @@
+import { enAdmin } from "./en-admin";
 import { enLive } from "./en-live";
 import { enApp } from "./en-app";
 import type { Dictionary } from "./he";
@@ -33,6 +34,8 @@ export const en: Dictionary = {
   footer: {
     tagline: "Every lot is the start of a story.",
     note: "Development build",
+    terms: "Terms of use",
+    privacy: "Privacy policy",
   },
   common: {
     all: "All",
@@ -185,4 +188,5 @@ export const en: Dictionary = {
   },
   ...enApp,
   ...enLive,
+  ...enAdmin,
 };

@@ -21,7 +21,8 @@
     "media:set": "node --env-file-if-exists=../../.env dist/cli/set-media.js",
     "import:historical": "node --env-file-if-exists=../../.env dist/cli/historical-import.js",
     "sim": "node --env-file-if-exists=../../.env dist/cli/auction-sim.js",
-    "outbox:worker": "node --env-file-if-exists=../../.env dist/cli/outbox-worker.js"
+    "outbox:worker": "node --env-file-if-exists=../../.env dist/cli/outbox-worker.js",
+    "live-sim": "node --env-file-if-exists=../../.env dist/cli/live-sim.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1181.0",

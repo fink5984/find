@@ -16,6 +16,8 @@ interface EventLotView {
   reserveStatus: LotBiddingSnapshotDto["reserveStatus"];
   outcome: LotBiddingSnapshotDto["outcome"];
   hammerPrice: MoneyDto | null;
+  /** Package 04 live closing call (absent in events written before package 04). */
+  closingStage?: number;
 }
 
 export type ApplyResult = { kind: "applied"; snapshot: LotBiddingSnapshotDto } | { kind: "duplicate" } | { kind: "gap"; after: number };
@@ -38,6 +40,7 @@ export function applyLotEvent(current: LotBiddingSnapshotDto, event: PublicAucti
       reserveStatus: view.reserveStatus,
       outcome: view.outcome,
       hammerPrice: view.hammerPrice,
+      closingStage: view.status === "CLOSING" ? (view.closingStage ?? 1) : 0,
       acceptingBids: live && view.nextMinimumBid !== null,
       acceptingAdvanceBids: view.status === "PRE_BIDDING" && view.nextMinimumBid !== null,
       sequence: event.sequence,

@@ -18,6 +18,8 @@ import type {
   LotSort,
   LotSummaryDto,
   PageDto,
+  LiveAuctionListItemDto,
+  LiveRoomDto,
 } from "@find/contracts";
 
 const API_BASE = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(/\/+$/, "");
@@ -107,6 +109,9 @@ export const api = {
     requestOrNotFound<LotDetailDto>(`/houses/${seg(house)}/auctions/${seg(auction)}/lots/${seg(lotNumber)}`),
   /** Package 03: authoritative public bidding snapshot of a lot (never confidential values). */
   lotBidding: (house: string, auction: string, lotNumber: string) => request<LotBiddingSnapshotDto>(`/houses/${seg(house)}/auctions/${seg(auction)}/lots/${seg(lotNumber)}/bidding`),
+  /** Package 04: running / prepared live auctions and the authoritative live room snapshot. */
+  liveAuctions: () => request<LiveAuctionListItemDto[]>("/live-auctions"),
+  liveRoom: (house: string, auction: string) => requestOrNotFound<LiveRoomDto>(`/houses/${seg(house)}/auctions/${seg(auction)}/live`),
 };
 
 /* ------------------------------------------------------------------ */

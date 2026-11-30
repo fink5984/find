@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { bpsToPercent, LOT_SORTS, PAGINATION } from "@find/contracts";
 import { ParticipationPanel } from "@/components/account/ParticipationPanel";
 import { getMe } from "@/lib/session";
-import { Amount, Badge, Breadcrumbs, Eyebrow, SectionHeader } from "@find/ui";
+import { Amount, Badge, Breadcrumbs, Eyebrow, SectionHeader, buttonClass } from "@find/ui";
 import { AuctionStatusBadge, LotGrid, NoResults, ResultsPagination } from "@/components/catalog";
 import { SortSelect } from "@/components/SortSelect";
 import { currencyName, formatDateTime } from "@/i18n/format";
@@ -55,6 +55,11 @@ export default async function AuctionPage({ params, searchParams }: { params: Pa
             <AuctionStatusBadge status={auction.status} t={t} />
             <Badge tone="neutral">{t.status.format[auction.format]}</Badge>
           </div>
+          {auction.format === "LIVE" && (auction.status === "OPEN" || auction.status === "PAUSED") ? (
+            <Link className={buttonClass()} href={routes.liveRoom(locale, auction.house.slug, auction.slug)} data-testid="enter-live-room">
+              {t.live.enterRoom}
+            </Link>
+          ) : null}
           {auction.description ? <p>{auction.description}</p> : null}
         </div>
         <div>

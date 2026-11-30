@@ -27,19 +27,28 @@ export const routes = {
   auction: (l: Locale, house: string, auction: string, q: Record<string, QueryValue> = {}) =>
     `/${l}/houses/${seg(house)}/auctions/${seg(auction)}${qs(q, { page: 1, sort: "catalog" })}`,
   lot: (l: Locale, house: string, auction: string, lotNumber: string) => `/${l}/houses/${seg(house)}/auctions/${seg(auction)}/lots/${seg(lotNumber)}`,
+  /** Package 04 live auctions. */
+  live: (l: Locale) => `/${l}/live`,
+  liveRoom: (l: Locale, house: string, auction: string) => `/${l}/houses/${seg(house)}/auctions/${seg(auction)}/live`,
+  hall: (l: Locale) => `/${l}/hall`,
 };
 
 /** House workspace URLs. */
 export const ws = {
   root: (l: Locale) => `/${l}/manage`,
   house: (l: Locale, h: string) => `/${l}/manage/${seg(h)}`,
-  section: (l: Locale, h: string, section: "auctions" | "catalogs" | "bidders" | "team" | "settings" | "activity") => `/${l}/manage/${seg(h)}/${section}`,
+  section: (l: Locale, h: string, section: "auctions" | "catalogs" | "bidders" | "team" | "settings" | "activity" | "live" | "results" | "reports") => `/${l}/manage/${seg(h)}/${section}`,
   newAuction: (l: Locale, h: string) => `/${l}/manage/${seg(h)}/auctions/new`,
-  auction: (l: Locale, h: string, a: string, tab?: "catalog" | "import" | "media" | "publish" | "preview") => `/${l}/manage/${seg(h)}/auctions/${seg(a)}${tab ? `/${tab}` : ""}`,
+  auction: (l: Locale, h: string, a: string, tab?: "catalog" | "import" | "media" | "publish" | "preview" | "live" | "bidding") => `/${l}/manage/${seg(h)}/auctions/${seg(a)}${tab ? `/${tab}` : ""}`,
+  /** Package 04 live studio screens of one auction. */
+  live: (l: Locale, h: string, a: string, screen?: "studio" | "auctioneer" | "broadcast" | "room") => `/${l}/manage/${seg(h)}/auctions/${seg(a)}/live${screen ? `/${screen}` : ""}`,
 };
 
 /** Same-origin API paths used from the browser. */
 export const apiPath = {
   house: (h: string) => `/api/v1/manage/houses/${seg(h)}`,
   auction: (h: string, a: string) => `/api/v1/manage/houses/${seg(h)}/auctions/${seg(a)}`,
+  live: (h: string, a: string) => `/api/v1/manage/houses/${seg(h)}/auctions/${seg(a)}/live`,
+  publicLive: (h: string, a: string) => `/api/v1/houses/${seg(h)}/auctions/${seg(a)}/live`,
+  publicAuction: (h: string, a: string) => `/api/v1/houses/${seg(h)}/auctions/${seg(a)}`,
 };

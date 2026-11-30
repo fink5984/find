@@ -1,3 +1,4 @@
+import { enLive } from "./en-live";
 import { enApp } from "./en-app";
 import type { Dictionary } from "./he";
 
@@ -183,4 +184,5 @@ export const en: Dictionary = {
     errorBody: "We couldn't load the data right now. Please try again in a moment.",
   },
   ...enApp,
+  ...enLive,
 };

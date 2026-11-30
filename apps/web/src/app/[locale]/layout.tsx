@@ -2,6 +2,7 @@ import "@fontsource-variable/noto-sans-hebrew";
 import "@find/ui/tokens.css";
 import "@find/ui/components.css";
 import "@find/ui/workspace.css";
+import "@find/ui/live.css";
 import "../globals.css";
 
 import type { Metadata, Viewport } from "next";
@@ -60,6 +61,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
             { href: `/${locale}/lots`, label: t.nav.lots },
             { href: `/${locale}/auctions`, label: t.nav.auctions },
             { href: routes.houses(locale), label: t.nav.houses },
+            { href: routes.live(locale), label: t.live.nav },
           ]}
           search={<SearchForm action={`/${locale}/lots`} label={t.header.searchLabel} placeholder={t.header.searchPlaceholder} submitLabel={t.header.searchSubmit} />}
           actions={

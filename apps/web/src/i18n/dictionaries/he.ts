@@ -1,3 +1,4 @@
+import { heLive } from "./he-live";
 import { heApp } from "./he-app";
 
 /**
@@ -187,6 +188,7 @@ export const he = {
     errorBody: "לא הצלחנו לטעון את הנתונים כרגע. נסו שוב בעוד רגע.",
   },
   ...heApp,
+  ...heLive,
 };
 
 /** Shape every dictionary must satisfy (function signatures included). */

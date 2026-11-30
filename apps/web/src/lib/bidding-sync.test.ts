@@ -7,6 +7,7 @@ const ils = (amountMinor: string) => ({ amountMinor, currency: "ILS" });
 const base: LotBiddingSnapshotDto = {
   lotNumber: "7",
   engineEnabled: true,
+  closingStage: 0,
   status: "OPEN",
   currency: "ILS",
   openingBid: ils("10000"),

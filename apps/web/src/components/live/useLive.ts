@@ -1,0 +1,205 @@
+"use client";
+
+/**
+ * Shared live-state hooks. The server snapshot is authoritative; the stream only accelerates it:
+ * engine events are applied in order to the current lot, anything else (gap, session event,
+ * reconnect) reloads the snapshot. Nothing financial is ever computed in the browser.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { LiveRoomDto, PublicAuctionEventDto, StaffLiveSessionDto } from "@find/contracts";
+import { openEventStream, type StreamStatus } from "@/lib/event-stream";
+import { applyEngineEvent, classifyLiveEvent, liveClientId, newerRoom } from "@/lib/live-sync";
+
+export interface LiveSignal {
+  kind: "engine" | "live";
+  type: string;
+  lotNumber: string | null;
+  payload: Record<string, unknown>;
+}
+
+export function useLiveRoom(opts: { snapshotUrl: string; streamUrl: string; headers?: Record<string, string>; initial: LiveRoomDto | null; onSignal?: (s: LiveSignal) => void }) {
+  const [room, setRoom] = useState<LiveRoomDto | null>(opts.initial);
+  const roomRef = useRef<LiveRoomDto | null>(opts.initial);
+  const [conn, setConn] = useState<StreamStatus>("connecting");
+  const [error, setError] = useState<number | null>(null);
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const signal = useRef(opts.onSignal);
+  signal.current = opts.onSignal;
+  const headersKey = JSON.stringify(opts.headers ?? {});
+
+  const set = useCallback((next: LiveRoomDto) => {
+    const merged = newerRoom(roomRef.current, next);
+    roomRef.current = merged;
+    setRoom(merged);
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const res = await fetch(opts.snapshotUrl, { cache: "no-store", credentials: "same-origin", headers: JSON.parse(headersKey) as Record<string, string> });
+      if (!res.ok) {
+        setError(res.status);
+        return;
+      }
+      setError(null);
+      set((await res.json()) as LiveRoomDto);
+    } catch {
+      setError(0);
+    }
+  }, [opts.snapshotUrl, headersKey, set]);
+
+  const scheduleReload = useCallback(() => {
+    if (reloadTimer.current) return;
+    reloadTimer.current = setTimeout(() => {
+      reloadTimer.current = null;
+      void reload();
+    }, 80);
+  }, [reload]);
+
+  useEffect(() => {
+    if (!roomRef.current) void reload();
+    const stop = openEventStream(opts.streamUrl, {
+      headers: JSON.parse(headersKey) as Record<string, string>,
+      onStatus: setConn,
+      onReconnected: () => void reload(),
+      onMessage: (m) => {
+        if (m.type === "auction-event") {
+          const e = m.data as PublicAuctionEventDto;
+          signal.current?.({ kind: "engine", type: e.type, lotNumber: e.lotNumber, payload: e.payload });
+          const cur = roomRef.current;
+          if (!cur) return scheduleReload();
+          const r = applyEngineEvent(cur, e);
+          if (r.kind === "apply") set(r.room);
+          else if (r.kind === "reload") scheduleReload();
+        } else if (m.type === "live-event") {
+          const e = m.data as { sequence: number; type: string; payload: Record<string, unknown> };
+          signal.current?.({ kind: "live", type: e.type, lotNumber: (e.payload.lotNumber as string | undefined) ?? null, payload: e.payload });
+          if (classifyLiveEvent(roomRef.current?.sequence ?? 0, e.sequence) === "reload") scheduleReload();
+        }
+      },
+    });
+    // Safety net: a periodic authoritative refresh while the tab is open.
+    const poll = setInterval(() => void reload(), 30_000);
+    return () => {
+      stop();
+      clearInterval(poll);
+      if (reloadTimer.current) clearTimeout(reloadTimer.current);
+    };
+  }, [opts.streamUrl, headersKey, reload, scheduleReload, set]);
+
+  return { room, conn, error, reload };
+}
+
+/** Staff snapshot: reloaded (coalesced) on every staff event; lease renewed while held. */
+export function useStaffLive(base: string) {
+  const [clientId] = useState(() => (typeof window === "undefined" ? "ssr-client-0" : liveClientId(window.sessionStorage)));
+  const [data, setData] = useState<StaffLiveSessionDto | null>(null);
+  const [conn, setConn] = useState<StreamStatus>("connecting");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef(0);
+
+  const reload = useCallback(async () => {
+    const stamp = Date.now();
+    latest.current = stamp;
+    try {
+      const res = await fetch(`${base}?clientId=${encodeURIComponent(clientId)}`, { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) return;
+      const body = (await res.json()) as StaffLiveSessionDto;
+      if (latest.current === stamp) setData(body);
+    } catch {
+      /* the connection indicator shows the problem */
+    }
+  }, [base, clientId]);
+
+  const schedule = useCallback(() => {
+    if (timer.current) return;
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      void reload();
+    }, 100);
+  }, [reload]);
+
+  useEffect(() => {
+    void reload();
+    const stop = openEventStream(`${base}/stream`, { onStatus: setConn, onReconnected: () => void reload(), onMessage: () => schedule() });
+    const poll = setInterval(() => void reload(), 10_000);
+    return () => {
+      stop();
+      clearInterval(poll);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [base, reload, schedule]);
+
+  // Renew the operator lease at a third of its TTL while this client holds it.
+  const held = data?.lease.heldByYou ?? false;
+  const ttl = data?.lease.ttlSeconds ?? 30;
+  useEffect(() => {
+    if (!held) return;
+    const id = setInterval(() => {
+      void fetch(`${base}/control`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "RENEW", clientId }) }).then((r) => (r.ok ? undefined : reload()));
+    }, Math.max(2_000, (ttl * 1000) / 3));
+    return () => clearInterval(id);
+  }, [held, ttl, base, clientId, reload]);
+
+  return { data, conn, reload, clientId };
+}
+
+/** Local favourites (this device only; no account data). */
+export function useFavorites(key: string) {
+  const storageKey = `find:fav:${key}`;
+  const [favs, setFavs] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) setFavs(JSON.parse(raw) as string[]);
+    } catch {
+      /* ignore */
+    }
+  }, [storageKey]);
+  const toggle = useCallback(
+    (lot: string) => {
+      setFavs((cur) => {
+        const next = cur.includes(lot) ? cur.filter((x) => x !== lot) : [...cur, lot];
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+    },
+    [storageKey],
+  );
+  return { favs, toggle };
+}
+
+/** Optional notification tone (WebAudio), separate from the auctioneer's audio. */
+export function useNotificationSound() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    setOn(window.localStorage.getItem("find:live-sounds") === "on");
+  }, []);
+  const toggle = () =>
+    setOn((v) => {
+      window.localStorage.setItem("find:live-sounds", v ? "off" : "on");
+      return !v;
+    });
+  const play = useCallback(() => {
+    if (!on || typeof window === "undefined") return;
+    try {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.value = 0.05;
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+      osc.onended = () => void ctx.close();
+    } catch {
+      /* ignore */
+    }
+  }, [on]);
+  return { on, toggle, play };
+}

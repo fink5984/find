@@ -25,7 +25,8 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "db:seed:users": "pnpm --filter @find/api seed:users",
     "media:sync": "pnpm --filter @find/api media:sync",
-    "import:historical": "pnpm --filter @find/api --silent import:historical"
+    "import:historical": "pnpm --filter @find/api --silent import:historical",
+    "sim": "pnpm --filter @find/api --silent sim"
   },
   "devDependencies": {
     "eslint": "10.16.0",

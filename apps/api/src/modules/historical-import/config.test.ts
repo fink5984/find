@@ -13,10 +13,10 @@ const house = (rights: Partial<TargetHouse["rights"]> = {}): TargetHouse => ({
 });
 
 describe("import targets & content rights", () => {
-  it("the committed configuration targets exactly the three houses; only the owner-confirmed Tiferet is authorized", () => {
+  it("the committed configuration targets exactly the three houses; only owner-confirmed houses (Tiferet, Genazym) are authorized", () => {
     const targets = loadTargets();
     expect(targets.houses.map((h) => h.code)).toEqual(["tiferet", "genazym", "torahauctions"]);
-    for (const h of targets.houses) expect(h.rights.status).toBe(h.code === "tiferet" ? "AUTHORIZED" : "UNVERIFIED");
+    for (const h of targets.houses) expect(h.rights.status).toBe(["tiferet", "genazym"].includes(h.code) ? "AUTHORIZED" : "UNVERIFIED");
   });
 
   it("rejects authorization without a recorded reference, or permissions without authorization", () => {

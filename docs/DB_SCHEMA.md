@@ -114,3 +114,12 @@ There are no bids, proxy maximums, reserves, users, memberships, bidder approval
 ## Search
 
 Search uses case-insensitive `ILIKE` on `title`/`description` (wildcards escaped) plus an exact lot-number match. Per the architecture baseline, trigram indexes (`pg_trgm`) are added only after measurement.
+
+## Package 03 — auction engine tables
+
+Migrations `20261130160000_phase03_execution_states`, `20261130160100_phase03_auction_engine` and `20261130160200_phase03_prisma_constraint_names` are additive and change no existing rows. They add:
+- enum values: auction `run_state` PRE_BIDDING, CANCELLED; lot `status` PRE_BIDDING, CLOSING, CANCELLED;
+- columns: `auction.is_sandbox` and `bidder_registration.per_lot_limit_minor`;
+- tables: `bid_increment_schedule`, `bid_increment_band`, `auction_rule_version`, `auction_execution`, `auction_command`, `proxy_instruction`, `proxy_instruction_history`, `bid`, `lot_bidding_state`, `bidder_exposure`, `auction_event`, `outbox_message`, `administrative_correction` and `auction_award`.
+
+All tenant rows use composite `(id, house_id)` foreign keys. CHECK constraints, partial unique indexes, append-only triggers and historical-auction guards live in the reviewed SQL. Entity-by-entity description: [AUCTION_ENGINE.md](AUCTION_ENGINE.md#database-entities).

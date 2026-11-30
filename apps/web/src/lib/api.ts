@@ -12,6 +12,7 @@ import type {
   CategoryDto,
   HouseDetailDto,
   HouseSummaryDto,
+  LotBiddingSnapshotDto,
   LotDetailDto,
   LotSearchQuery,
   LotSort,
@@ -104,6 +105,8 @@ export const api = {
   lots: (q: LotSearchQuery) => request<PageDto<LotSummaryDto>>("/lots", { ...q }),
   lot: (house: string, auction: string, lotNumber: string) =>
     requestOrNotFound<LotDetailDto>(`/houses/${seg(house)}/auctions/${seg(auction)}/lots/${seg(lotNumber)}`),
+  /** Package 03: authoritative public bidding snapshot of a lot (never confidential values). */
+  lotBidding: (house: string, auction: string, lotNumber: string) => request<LotBiddingSnapshotDto>(`/houses/${seg(house)}/auctions/${seg(auction)}/lots/${seg(lotNumber)}/bidding`),
 };
 
 /* ------------------------------------------------------------------ */

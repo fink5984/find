@@ -31,9 +31,10 @@ test.describe("public marketplace smoke", () => {
     await firstLot.click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(lotTitle);
     await expect(page.getByTestId("starting-price")).toContainText("₪");
-    // Bidding is not available in package 01: the button is disabled and explained.
+    // The seed sales have no initialised bidding: the button is disabled and explained
+    // (package 03 shows the live bid panel only where the house opened bidding).
     await expect(page.getByTestId("bid-button")).toBeDisabled();
-    await expect(page.getByText("הגשת הצעות אינה זמינה עדיין")).toBeVisible();
+    await expect(page.getByText("הגשת הצעות עדיין לא נפתחה")).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 

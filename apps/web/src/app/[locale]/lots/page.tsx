@@ -20,15 +20,18 @@ const PAGE_SIZE = PAGINATION.defaultPageSize;
 export default async function LotsPage({ params, searchParams }: { params: LocaleParams; searchParams: SearchParamsPromise }) {
   const { locale, t } = await resolveLocale(params);
   const state = parseLotSearch(await searchParams);
-  const [results, categories, houses] = await Promise.all([
-    api.lots({ ...state, pageSize: PAGE_SIZE }),
-    api.categories(),
-    api.houses(),
-  ]);
+  const apiQuery = (when: LotSearchState["when"]) => ({ q: state.q, category: state.category, house: state.house, when, sort: state.sort, page: state.page, pageSize: PAGE_SIZE });
+  const [first, categories, houses] = await Promise.all([api.lots(apiQuery(state.when)), api.categories(), api.houses()]);
+  // Automatic window: upcoming lots, or — when nothing is upcoming — lots of past sales.
+  const fallBack = !state.whenExplicit && first.total === 0;
+  const when: LotSearchState["when"] = fallBack ? "past" : state.when;
+  const results = fallBack ? await api.lots(apiQuery("past")) : first;
 
-  /** URL for the current state with some keys changed; filter changes reset to page 1. */
-  const href = (change: Partial<LotSearchState>) => routes.lots(locale, { ...state, page: 1, ...change });
-  const hasFilters = Boolean(state.q || state.category || state.house || state.when !== "upcoming");
+  /** URL for the current state with some keys changed; filter changes reset to page 1. An automatic window stays automatic. */
+  type Change = Partial<Omit<LotSearchState, "whenExplicit">>;
+  const query = { q: state.q, category: state.category, house: state.house, when: state.whenExplicit ? state.when : undefined, sort: state.sort, page: state.page };
+  const href = (change: Change) => routes.lots(locale, { ...query, page: 1, ...change });
+  const hasFilters = Boolean(state.q || state.category || state.house || (state.whenExplicit && state.when !== "upcoming"));
 
   const categoryOptions = [
     { key: "all", href: href({ category: undefined }), label: t.common.all, active: !state.category },
@@ -38,7 +41,7 @@ export default async function LotsPage({ params, searchParams }: { params: Local
     { key: "all", href: href({ house: undefined }), label: t.common.all, active: !state.house },
     ...houses.items.map((h) => ({ key: h.slug, href: href({ house: h.slug }), label: h.name, active: state.house === h.slug })),
   ];
-  const whenOptions = AUCTION_WHEN.map((w) => ({ key: w, href: href({ when: w }), label: t.when[w], active: state.when === w }));
+  const whenOptions = AUCTION_WHEN.map((w) => ({ key: w, href: href({ when: w }), label: t.when[w], active: when === w }));
 
   return (
     <>
@@ -59,7 +62,7 @@ export default async function LotsPage({ params, searchParams }: { params: Local
           placeholder={t.header.searchPlaceholder}
           submitLabel={t.header.searchSubmit}
           defaultValue={state.q}
-          hidden={{ category: state.category, house: state.house, when: state.when === "upcoming" ? undefined : state.when, sort: state.sort === "catalog" ? undefined : state.sort }}
+          hidden={{ category: state.category, house: state.house, when: query.when, sort: state.sort === "catalog" ? undefined : state.sort }}
         />
       </div>
 
@@ -98,7 +101,7 @@ export default async function LotsPage({ params, searchParams }: { params: Local
               applyLabel={t.common.apply}
               value={state.sort}
               options={LOT_SORTS.map((s) => ({ value: s, label: t.sort[s] }))}
-              hidden={{ q: state.q, category: state.category, house: state.house, when: state.when === "upcoming" ? undefined : state.when }}
+              hidden={{ q: state.q, category: state.category, house: state.house, when: query.when }}
             />
           </div>
           {results.items.length ? (
@@ -111,7 +114,7 @@ export default async function LotsPage({ params, searchParams }: { params: Local
             pageSize={PAGE_SIZE}
             total={results.total}
             totalPages={results.totalPages}
-            hrefForPage={(p) => routes.lots(locale, { ...state, page: p })}
+            hrefForPage={(p) => routes.lots(locale, { ...query, page: p })}
             t={t}
           />
         </div>

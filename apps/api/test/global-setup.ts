@@ -11,7 +11,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { TestProject } from "vitest/node";
-import { createPrismaClient, databaseNameFromUrl, seedDatabase, type PrismaClient } from "@find/db";
+import { createPrismaClient, databaseNameFromUrl, seedDatabase } from "@find/db";
+import { removeTestData } from "../src/testing/test-data-cleanup.js";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -52,48 +53,11 @@ export default async function setup(project: TestProject): Promise<void> {
 
   const prisma = createPrismaClient({ connectionString: url });
   try {
-    await removeTestData(prisma);
+    await removeTestData(prisma, url);
     await seedDatabase(prisma, new Date(), { demoCatalog: true });
   } finally {
     await prisma.$disconnect();
   }
   console.warn(`\n[integration] migrated + seeded test database "${name}"\n`);
   project.provide("testDatabaseUrl", url);
-}
-
-/**
- * Removes data created by earlier test runs (houses with the "t-" slug prefix and users with
- * @test.example addresses). ONLY ever called against the dedicated test database checked above.
- * Seed fixtures are never touched.
- */
-async function removeTestData(prisma: PrismaClient): Promise<void> {
-  const houses = (await prisma.auctionHouse.findMany({ where: { slug: { startsWith: "t-" } }, select: { id: true } })).map((h) => h.id);
-  const users = (await prisma.user.findMany({ where: { email: { endsWith: "@test.example" } }, select: { id: true } })).map((u) => u.id);
-  await prisma.$transaction(
-    async (tx) => {
-      const houseOrUser = { OR: [{ houseId: { in: houses } }, { userId: { in: users } }] };
-      await tx.bidderRegistrationEvent.deleteMany({ where: { registration: houseOrUser } });
-      await tx.bidderRegistration.deleteMany({ where: houseOrUser });
-      if (houses.length) {
-        const h = { houseId: { in: houses } };
-        await tx.lotImage.deleteMany({ where: h });
-        await tx.lot.deleteMany({ where: h });
-        await tx.catalogImport.deleteMany({ where: h });
-        await tx.auctionPublicationEvent.deleteMany({ where: h });
-        await tx.auction.deleteMany({ where: h });
-        await tx.mediaAsset.deleteMany({ where: h });
-        await tx.houseInvitation.deleteMany({ where: h });
-        await tx.houseMembership.deleteMany({ where: h });
-        await tx.auctionHouse.deleteMany({ where: { id: { in: houses } } });
-      }
-      if (users.length) {
-        await tx.houseMembership.deleteMany({ where: { userId: { in: users } } });
-        await tx.user.deleteMany({ where: { id: { in: users } } });
-      }
-      await tx.outboundEmail.deleteMany({ where: { toAddress: { endsWith: "@test.example" } } });
-      // Import tracking rows written by the historical-import integration tests.
-      await tx.historicalImportJob.deleteMany({ where: { sourceProvider: "test-feed" } });
-    },
-    { timeout: 120_000 },
-  );
 }

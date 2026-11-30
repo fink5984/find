@@ -36,7 +36,8 @@ test.describe("auction house workflow", () => {
     const owner = await ownerCtx.newPage();
     await owner.goto(pathOf(await mailLink(request, ownerEmail, "invitation")));
     await expect(owner.getByRole("heading", { name: "הזמנה לצוות" })).toBeVisible();
-    await owner.getByRole("link", { name: "הרשמה" }).first().click();
+    // The invitation's own register link (it carries the invited e-mail), not the header's.
+    await owner.getByRole("main").getByRole("link", { name: "הרשמה" }).first().click();
     await owner.locator("#name").fill("נועה בעלים");
     await expect(owner.locator("#email")).toHaveValue(ownerEmail);
     await owner.locator("#password").fill(NEW_PASSWORD);
@@ -144,6 +145,31 @@ test.describe("auction house workflow", () => {
     await buyer.goto("/he/account");
     await expect(buyer.getByTestId("my-registrations")).toContainText("מאושרת");
     await expect(buyer.getByTestId("my-registrations")).toContainText("50,000");
+
+    /* 11. Package 03: the house opens bidding (staff engine API — the auctioneer UI is package 04)
+     *     and the approved buyer bids on the lot page; nothing is shown as accepted before the
+     *     server confirms it. */
+    const origin = new URL(owner.url()).origin;
+    const engine = (p: string, data: Record<string, unknown>) => owner.request.post(`/api/v1/manage/houses/${houseSlug}/auctions/${auctionSlug}${p}`, { data, headers: { origin } });
+    expect((await engine("/engine/commands", { command: "START", idempotencyKey: `e2e-start-${run}` })).status()).toBe(200);
+    expect((await engine("/lots/1/engine/commands", { command: "OPEN", idempotencyKey: `e2e-open-${run}` })).status()).toBe(200);
+    await buyer.goto(`/he/houses/${houseSlug}/auctions/${auctionSlug}/lots/1`);
+    await expect(buyer.getByTestId("current-price")).toContainText("1,200");
+    await expect(buyer.getByText("עדיין אין הצעות")).toBeVisible();
+    await buyer.locator("#bid-1").fill("1,200");
+    await buyer.getByTestId("bid-button").click();
+    await expect(buyer.getByRole("dialog")).toContainText("1,200");
+    await buyer.getByTestId("confirm-bid").click();
+    await expect(buyer.getByText("ההצעה התקבלה.")).toBeVisible();
+    await expect(buyer.getByText("אתם מובילים")).toBeVisible();
+    await expect(buyer.getByText("הצעה אחת")).toBeVisible();
+    // The leader cannot bid against itself: the server's localized reason is shown.
+    await buyer.locator("#bid-1").fill("1,300");
+    await buyer.getByTestId("bid-button").click();
+    await buyer.getByTestId("confirm-bid").click();
+    await expect(buyer.getByText("אתם כבר מובילים")).toBeVisible();
+    await expect(buyer.getByTestId("current-price")).toContainText("1,200");
+    await expectNoHorizontalOverflow(buyer);
 
     await ownerCtx.close();
     await buyerCtx.close();

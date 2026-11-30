@@ -14,6 +14,9 @@ export * from "./money.js";
 export * from "./query.js";
 export * from "./permissions.js";
 export * from "./manage.js";
+export * from "./bidding.js";
+
+import type { BiddingErrorCode } from "./bidding.js";
 
 /* ------------------------------------------------------------------ */
 /* Shared primitives                                                   */
@@ -57,20 +60,27 @@ export type ApiErrorCode =
   | "NOT_FOUND"
   | "RATE_LIMITED"
   | "SERVICE_UNAVAILABLE"
-  | "INTERNAL_ERROR";
+  | "INTERNAL_ERROR"
+  /* Package 03: auction engine (see BIDDING_ERROR_CODES). */
+  | BiddingErrorCode;
 
 /* ------------------------------------------------------------------ */
 /* Enumerations exposed publicly                                       */
 /* ------------------------------------------------------------------ */
 
-/** Auction lifecycle states that may appear in public responses (DRAFT and CANCELLED never do). */
-export const PUBLIC_AUCTION_STATUSES = ["PUBLISHED", "OPEN", "PAUSED", "CLOSED"] as const;
+/**
+ * Auction lifecycle states that may appear in public responses (unpublished auctions never do).
+ * PUBLISHED = published, not yet running; PRE_BIDDING = advance (absentee) bidding is open;
+ * CANCELLED = the sale was cancelled by the house after publication (package 03 engine state).
+ */
+export const PUBLIC_AUCTION_STATUSES = ["PUBLISHED", "PRE_BIDDING", "OPEN", "PAUSED", "CLOSED", "CANCELLED"] as const;
 export type PublicAuctionStatus = (typeof PUBLIC_AUCTION_STATUSES)[number];
 
 export const AUCTION_FORMATS = ["LIVE", "TIMED"] as const;
 export type AuctionFormat = (typeof AUCTION_FORMATS)[number];
 
-export const LOT_STATUSES = ["QUEUED", "OPEN", "PAUSED", "SOLD", "UNSOLD", "WITHDRAWN"] as const;
+/** Lot execution states (docs/AUCTION_STATE_MACHINE.md). QUEUED = pending. */
+export const LOT_STATUSES = ["QUEUED", "PRE_BIDDING", "OPEN", "PAUSED", "CLOSING", "SOLD", "UNSOLD", "WITHDRAWN", "CANCELLED"] as const;
 export type LotStatus = (typeof LOT_STATUSES)[number];
 
 /* ------------------------------------------------------------------ */

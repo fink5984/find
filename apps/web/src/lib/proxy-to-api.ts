@@ -38,6 +38,8 @@ export async function proxyToApi(request: Request, allowedPrefix: "/api/" | "/me
       body: hasBody ? request.body : undefined,
       redirect: "manual",
       cache: "no-store",
+      // Closing the browser connection (e.g. an event stream) also closes the upstream request.
+      signal: request.signal,
       // Required by Node's fetch to stream a request body.
       ...(hasBody ? { duplex: "half" } : {}),
     } as RequestInit);

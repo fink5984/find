@@ -5,7 +5,7 @@ import { AuctionGrid, NoResults, ResultsPagination } from "@/components/catalog"
 import { api } from "@/lib/api";
 import { resolveLocale, type LocaleParams, type SearchParamsPromise } from "@/lib/page";
 import { routes } from "@/lib/routes";
-import { parseAuctionList } from "@/lib/search-params";
+import { defaultAuctionSort, parseAuctionList, type AuctionListState } from "@/lib/search-params";
 
 export async function generateMetadata({ params }: { params: LocaleParams }): Promise<Metadata> {
   const { t } = await resolveLocale(params);
@@ -16,14 +16,21 @@ const PAGE_SIZE = 12;
 
 export default async function AuctionsPage({ params, searchParams }: { params: LocaleParams; searchParams: SearchParamsPromise }) {
   const { locale, t } = await resolveLocale(params);
-  const state = parseAuctionList(await searchParams);
-  const [auctions, houses] = await Promise.all([api.auctions({ ...state, pageSize: PAGE_SIZE }), api.houses()]);
+  const parsed = parseAuctionList(await searchParams);
+  const apiQuery = (when: AuctionListState["when"]) => ({ house: parsed.house, when, sort: parsed.sortExplicit ? parsed.sort : defaultAuctionSort(when), page: parsed.page, pageSize: PAGE_SIZE });
+  const [first, houses] = await Promise.all([api.auctions(apiQuery(parsed.when)), api.houses()]);
+  // Automatic window: upcoming sales, or — when nothing is upcoming — past sales (latest first).
+  const fallBack = !parsed.whenExplicit && first.total === 0;
+  const auctions = fallBack ? await api.auctions(apiQuery("past")) : first;
+  const state = { ...parsed, when: fallBack ? ("past" as const) : parsed.when, sort: apiQuery(fallBack ? "past" : parsed.when).sort };
 
-  const href = (change: Partial<typeof state>) => {
+  const href = (change: Partial<Pick<AuctionListState, "house" | "when" | "page">>) => {
     const next = { ...state, page: 1, ...change };
     // The sort default depends on the time window; don't carry the old default across.
-    const sort = change.when && change.when !== state.when ? undefined : next.sort === (next.when === "past" ? "starts_latest" : "starts_soon") ? undefined : next.sort;
-    return routes.auctions(locale, { house: next.house, when: next.when, sort, page: next.page });
+    const sort = change.when && change.when !== state.when ? undefined : next.sort === defaultAuctionSort(next.when) ? undefined : next.sort;
+    // An automatic window stays automatic unless the visitor picks one.
+    const when = change.when ?? (parsed.whenExplicit ? state.when : undefined);
+    return routes.auctions(locale, { house: next.house, when, sort, page: next.page });
   };
 
   return (

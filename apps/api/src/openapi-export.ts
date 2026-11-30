@@ -14,6 +14,10 @@ async function main(): Promise<void> {
     ...process.env,
     DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://unused@localhost:5432/unused",
     API_DOCS_ENABLED: "false",
+    // Building the document must not touch any database: no listener, dispatcher or jobs.
+    ENGINE_REALTIME_ENABLED: "false",
+    ENGINE_OUTBOX_ENABLED: "false",
+    JOBS_ENABLED: "false",
   });
   const app = await createApp(config, new JsonLogger("warn"));
   await app.init();

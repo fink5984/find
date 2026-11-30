@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Amount, Breadcrumbs, buttonClass, Eyebrow, Icon } from "@find/ui";
+import type { LotBiddingSnapshotDto } from "@find/contracts";
+import { BidPanel } from "@/components/bidding/BidPanel";
 import { AuctionStatusBadge, LotStatusBadge } from "@/components/catalog";
 import { Gallery } from "@/components/Gallery";
 import { formatDateTime, formatEstimate, formatMoney } from "@/i18n/format";
 import { api } from "@/lib/api";
 import { resolveLocale, safeDecode } from "@/lib/page";
+import { getMe } from "@/lib/session";
 import { routes } from "@/lib/routes";
 
 type Params = Promise<{ locale: string; houseSlug: string; auctionSlug: string; lotNumber: string }>;
@@ -24,6 +27,16 @@ export default async function LotPage({ params }: { params: Params }) {
   const auctionHref = routes.auction(locale, lot.house.slug, lot.auction.slug);
   const withdrawn = lot.status === "WITHDRAWN";
   const lotLabel = t.common.lot(lot.lotNumber);
+  // Package 03: the live bidding panel appears only where the house initialised bidding. Imported
+  // historical sales never have engine state, so they keep the static result view (no bid buttons).
+  let bidding: LotBiddingSnapshotDto | null = null;
+  try {
+    const snapshot = await api.lotBidding(lot.house.slug, lot.auction.slug, lot.lotNumber);
+    bidding = snapshot.engineEnabled && !lot.soldPrice ? snapshot : null;
+  } catch {
+    bidding = null; // the static box below explains that bidding is not available
+  }
+  const signedIn = bidding ? (await getMe().catch(() => null)) !== null : false;
 
   return (
     <>
@@ -54,6 +67,9 @@ export default async function LotPage({ params }: { params: Params }) {
             <AuctionStatusBadge status={lot.auction.status} t={t} />
           </div>
 
+          {bidding ? (
+            <BidPanel locale={locale} houseSlug={lot.house.slug} auctionSlug={lot.auction.slug} lotNumber={lot.lotNumber} initial={bidding} signedIn={signedIn} />
+          ) : (
           <div className="f-bidbox" data-testid="bid-box">
             {lot.soldPrice ? (
               <>
@@ -91,6 +107,7 @@ export default async function LotPage({ params }: { params: Params }) {
             </div>
             <p className="f-bidbox__hint">{t.lot.premiumNote}</p>
           </div>
+          )}
 
           <dl className="f-facts">
             {lot.category ? (

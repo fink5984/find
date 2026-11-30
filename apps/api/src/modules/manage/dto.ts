@@ -273,6 +273,8 @@ export class RegistrationDecisionDto {
   @IsIn(["approve", "decline", "request_info", "set_limit", "suspend", "revoke", "reinstate"])
   action: "approve" | "decline" | "request_info" | "set_limit" | "suspend" | "revoke" | "reinstate";
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @Matches(/^[1-9]\d{0,14}$/) biddingLimitMinor?: string | null;
+  /** Package 03: per-lot commitment limit (null clears it). */
+  @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @Matches(/^[1-9]\d{0,14}$/) perLotLimitMinor?: string | null;
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(2000) staffMessage?: string | null;
   @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(2000) internalNote?: string | null;
 }

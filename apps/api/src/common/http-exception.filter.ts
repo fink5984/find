@@ -17,7 +17,8 @@ const CODE_BY_STATUS: Partial<Record<number, ApiErrorCode>> = {
   [HttpStatus.SERVICE_UNAVAILABLE]: "SERVICE_UNAVAILABLE",
 };
 
-const SAFE_MESSAGE: Record<ApiErrorCode, string> = {
+/** Framework-error messages; engine codes carry their own stable code as the message. */
+const SAFE_MESSAGE: Partial<Record<ApiErrorCode, string>> = {
   VALIDATION_FAILED: "Request validation failed",
   UNAUTHENTICATED: "Authentication required",
   FORBIDDEN: "Forbidden",
@@ -44,7 +45,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
     let code: ApiErrorCode = "INTERNAL_ERROR";
-    let message = SAFE_MESSAGE.INTERNAL_ERROR;
+    let message = SAFE_MESSAGE.INTERNAL_ERROR!;
     let details: ApiErrorDto["error"]["details"];
 
     if (exception instanceof ApiException) {
@@ -56,7 +57,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       status = exception.getStatus();
       code = CODE_BY_STATUS[status] ?? (status >= 500 ? "INTERNAL_ERROR" : "VALIDATION_FAILED");
       // Framework messages (e.g. "Cannot GET /x") are replaced with stable safe text.
-      message = SAFE_MESSAGE[code];
+      message = SAFE_MESSAGE[code] ?? code;
     }
 
     if (status >= 500) {

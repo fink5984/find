@@ -11,6 +11,7 @@ export class PrismaService implements OnModuleDestroy {
   constructor(@Inject(APP_CONFIG) config: AppConfig, logger: JsonLogger) {
     this.client = createPrismaClient({
       connectionString: config.databaseUrl,
+      poolMax: config.databasePoolMax,
       onLog: (level, message) => logger.event(level, "prisma", { detail: message }),
     });
   }

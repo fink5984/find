@@ -41,7 +41,7 @@ export function minorToDecimalString(amountMinor: string, exponent: number): str
 }
 
 /** Whitespace, no-break space and bidi marks that may surround pasted amounts. */
-const AMOUNT_NOISE = /[\s ‎‏]/g;
+const AMOUNT_NOISE = /[\s\u00A0\u200E\u200F]/g;
 const AMOUNT_SHAPE = /^(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/;
 
 /**

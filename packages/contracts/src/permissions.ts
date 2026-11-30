@@ -22,6 +22,11 @@ export const PERMISSIONS = [
   "bidders.view",
   "bidders.review", // approve / decline / limits / suspend
   "audit.view",
+  // Package 03: auction engine
+  "auction.operate", // execution transitions: pre-bidding, start/pause/resume, open/close/pass lots
+  "auction.rules", // create a new version of the bidding rules / increment schedules
+  "auction.correct", // high-risk: administrative corrections and reserve overrides
+  "bidding.confidential", // see proxy maximums and reserve state of live lots
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -31,7 +36,7 @@ export const ROLE_PERMISSIONS: Record<HouseRole, readonly Permission[]> = {
   OWNER: ALL,
   MANAGER: ALL,
   CATALOG_EDITOR: ["house.view", "team.view", "auction.edit", "catalog.view", "catalog.edit", "catalog.import", "media.upload", "bidders.view"],
-  AUCTIONEER: ["house.view", "team.view", "catalog.view", "bidders.view"],
+  AUCTIONEER: ["house.view", "team.view", "catalog.view", "bidders.view", "auction.operate", "bidding.confidential"],
   SUPPORT: ["house.view", "team.view", "catalog.view", "bidders.view", "bidders.review"],
   READ_ONLY: ["house.view", "catalog.view", "bidders.view"],
 };

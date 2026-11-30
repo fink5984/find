@@ -19,8 +19,9 @@ const seg = encodeURIComponent;
 /** Single place that knows the public URL structure. */
 export const routes = {
   home: (l: Locale) => `/${l}`,
-  lots: (l: Locale, q: Record<string, QueryValue> = {}) => `/${l}/lots${qs(q, { page: 1, sort: "catalog", when: "upcoming" })}`,
-  auctions: (l: Locale, q: Record<string, QueryValue> = {}) => `/${l}/auctions${qs(q, { page: 1, when: "upcoming" })}`,
+  // `when` is never omitted: no value = automatic window (upcoming, else past); see search-params.
+  lots: (l: Locale, q: Record<string, QueryValue> = {}) => `/${l}/lots${qs(q, { page: 1, sort: "catalog" })}`,
+  auctions: (l: Locale, q: Record<string, QueryValue> = {}) => `/${l}/auctions${qs(q, { page: 1 })}`,
   houses: (l: Locale) => `/${l}/houses`,
   house: (l: Locale, house: string) => `/${l}/houses/${seg(house)}`,
   auction: (l: Locale, house: string, auction: string, q: Record<string, QueryValue> = {}) =>

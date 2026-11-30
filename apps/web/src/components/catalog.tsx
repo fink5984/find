@@ -10,8 +10,8 @@ import type { Locale } from "@/i18n/config";
 import { formatDate, formatEstimate, formatMoney, formatShortDateTime } from "@/i18n/format";
 import { routes } from "@/lib/routes";
 
-const AUCTION_TONE: Record<PublicAuctionStatus, BadgeTone> = { PUBLISHED: "brand", OPEN: "live", PAUSED: "neutral", CLOSED: "neutral" };
-const LOT_TONE: Partial<Record<LotStatus, BadgeTone>> = { SOLD: "positive", UNSOLD: "neutral", WITHDRAWN: "negative", PAUSED: "neutral" };
+const AUCTION_TONE: Record<PublicAuctionStatus, BadgeTone> = { PUBLISHED: "brand", PRE_BIDDING: "brand", OPEN: "live", PAUSED: "neutral", CLOSED: "neutral", CANCELLED: "negative" };
+const LOT_TONE: Partial<Record<LotStatus, BadgeTone>> = { SOLD: "positive", UNSOLD: "neutral", WITHDRAWN: "negative", PAUSED: "neutral", CLOSING: "live", CANCELLED: "negative" };
 
 export function AuctionStatusBadge({ status, t }: { status: PublicAuctionStatus; t: Dictionary }) {
   return <Badge tone={AUCTION_TONE[status]}>{t.status.auction[status]}</Badge>;

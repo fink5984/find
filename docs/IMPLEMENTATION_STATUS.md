@@ -1,6 +1,59 @@
 # Implementation status
 
-_Last updated: 2026-11-30, end of **package 01** (Foundation + public read-only catalogue). Rollout gate 1 in [ARCHITECTURE.md](ARCHITECTURE.md)._
+_Last updated: 2026-11-30, end of **package 03** (transactional bid engine + pre-bids + proxy + eligibility, test harness only). Rollout gate 3 in [ARCHITECTURE.md](ARCHITECTURE.md). Package 01 notes follow below the package 03 section; package 02/02.5 features are listed in the README._
+
+## Completed in package 03 — auction engine
+
+Engine overview: [AUCTION_ENGINE.md](AUCTION_ENGINE.md). Measured results: [AUCTION_TEST_REPORT.md](AUCTION_TEST_REPORT.md).
+
+**Implemented and tested against real PostgreSQL**
+- **Domain module** `apps/api/src/modules/auction-engine`: a pure domain (money, increments, rules, resolution, limits, reserve, eligibility, state machines, lot aggregate), PostgreSQL infrastructure, command processing, outbox, realtime and HTTP layers. ADRs 0009–0012.
+- **Bidding:**
+  - direct bidding;
+  - private maximum (proxy) bids: create, raise, lower where allowed, cancel where allowed; resolved in one step;
+  - absentee/advance bids with IMMEDIATE or AT_OPEN resolution and a server-clock cutoff;
+  - configurable increments (house-reusable immutable schedules, ladder validation);
+  - opening-price rule; jump and off-increment policies;
+  - confidential reserves with public met/not-met, close outcomes SOLD / UNSOLD / RESERVE_NOT_MET, and an authorised override;
+  - approval integration (package 02), per-bid, per-lot and aggregate limits (`MAX_COMMITMENT`).
+- **Rules:** versioned and audited; prohibited changes are refused after bidding starts.
+- **State machines:** auction (pre-bidding/start/pause/resume/complete/cancel) and lot (open/pause/resume/closing/close/pass/withdraw/cancel/reopen), with per-command permissions. A LIVE sale allows one open lot.
+- **Awards:** one per sold lot, `AWAITING_SETTLEMENT` (settlement boundary for package 06).
+- **Corrections:** VOID_BID and VOID_AWARD, plus RESERVE_OVERRIDE records; append-only, with reason, actor, and previous/corrected state.
+- **Concurrency and idempotency:**
+  - idempotency for every bidder and operator command (durable, payload-hashed, replays identical results);
+  - documented lock order with fair advisory locks; lock-then-read under READ COMMITTED;
+  - bounded retries; backpressure gate; per-actor rate limit.
+- **Events and delivery:**
+  - append-only event history with contiguous private and public sequences per lot and per auction;
+  - transactional outbox with lease-based, order-preserving, at-least-once dispatch (in-process or separate worker);
+  - PostgreSQL LISTEN/NOTIFY fan-out across instances;
+  - server-sent event streams (public, bidder-private, staff);
+  - snapshot and events-after-sequence recovery.
+- **Historical protection:** imported historical auctions are refused at API, domain and database level, and their results are unchanged.
+- **Web:** the lot page shows a live bid panel built from existing design-system components (Hebrew RTL and English LTR) where bidding is initialised:
+  - server-confirmed outcomes only, with a pending state;
+  - recovery by idempotency key after a lost connection;
+  - gap and duplicate handling.
+
+  Historical and uninitialised sales keep the static box.
+- **Simulator and benchmark:** `pnpm sim …` (test/sim database only, sandbox auctions never public), with scenarios, invariant verification, event replay and a multi-process benchmark.
+
+**Schema:** three additive migrations (see DB_SCHEMA.md). They were applied to the local **test** database only. They are **not** applied to the development (Neon) database. Run `pnpm db:migrate` when you decide to.
+
+**Test results (final runs):**
+- lint ✅ (1 pre-existing warning);
+- typecheck ✅;
+- unit ✅ 180 (53 engine domain tests, including property tests);
+- integration ✅ 132 passed + 1 placeholder skip (engine: 18 HTTP, 10 concurrency, 8 recovery);
+- build ✅;
+- e2e ⚠️ 32 passed / 1 failed: the pre-existing package-02 dashboard overflow at 390 px. The bidding workflow e2e passed in a separate run of its project.
+
+**Not in package 03 (intentionally):** Live Auction Studio and auctioneer UI (04), timed-auction scheduler and anti-sniping (05), payments, invoices and settlement (06), Redis, a WebSocket gateway, production deployment, and real-money use.
+
+**Open items before real use:** see AUCTION_ENGINE.md "Production readiness" and "Known limitations".
+
+---
 
 ## Completed in package 01
 
@@ -64,12 +117,25 @@ What the integration and e2e suites cover:
 **Observed and handled:**
 - **E2E flakiness:** one early e2e run had a transient web→API failure at cold start, and one later run hit the 5-second assertion timeout on a loaded machine. Fixes: a single retry on connection-level errors, `api_unreachable` cause logging, a 10-second expect timeout, and at most 4 local workers. Four subsequent full runs were all green.
 
-## Historical import follow-ups (Tiferet)
+## Historical import (Phase 02.5)
 
-- **Rights:** Tiferet is `AUTHORIZED` (text, images, publish) on the project owner's in-session confirmation; Genazym and Torah Auctions stay `UNVERIFIED`. Two Tiferet auctions are imported (sale-71, sale-72) and published.
+Full details and measured results: [HISTORICAL_IMPORT.md](HISTORICAL_IMPORT.md).
+
+- **Rights:** Tiferet and Genazym are `AUTHORIZED` (text, images, publish) on the project owner's confirmation. Torah Auctions stays `UNVERIFIED`.
+- **Imported and published:** 2 auctions per house (Tiferet sale-71, sale-72; Genazym sale-22, sale-23), 346 lots, 2,791 images.
+- **Verified against the source:** every lot is present, and results and prices match exactly. 4 images are not attached:
+  - 2 return 403 at the source.
+  - 2 are byte-identical duplicates of another image on the same lot.
+- **Not yet done:**
+  - Importing the remaining 70 Tiferet and 21 Genazym auctions.
+  - Removing the demo data. This needs approval.
+- **Review fixes (2026-11-30):**
+  - The importer now accepts GIF images. 7 primary/gallery images were recovered with `retry-images`.
+  - 3 stale `RUNNING` jobs were marked `INTERRUPTED`.
+  - Invisible characters in a `money.ts` regex were replaced by escapes, which fixes the lint error.
 - **Sold price:** `LotSummaryDto.soldPrice` is returned only for `SOLD` lots and shown on lot cards and the lot page.
-- **Auction and house images:** the Bidspirit feed has none, so they are supplied manually: `pnpm media:set --house <slug> --auction <slug> --cover <file>` or `--logo <file>` (migration `house_logo` adds `auction_house.logo_asset_id`, composite FK `(logo_asset_id, id)`). Historical auctions without their own cover show no image instead of lot 1's photo. `HouseRefDto.logo` is shown on auction cards and the house page.
-- **Not run:** integration, e2e and build for this change; `pnpm lint` fails on a pre-existing irregular-whitespace error in `packages/contracts/src/money.ts`. `docs/api/openapi.json` was not regenerated.
+- **Auction and house images:** the Bidspirit feed has none, so they are supplied manually: `pnpm media:set --house <slug> --auction <slug> --cover <file>` or `--logo <file>` (migration `house_logo` adds `auction_house.logo_asset_id`; `house_logo_single_fk` replaces its composite FK, which broke house creation, with a single FK plus a trigger requiring the logo to belong to the same house). Historical auctions without their own cover show no image instead of lot 1's photo. `HouseRefDto.logo` is shown on auction cards and the house page.
+- **Not run:** integration, e2e and build for this change. `docs/api/openapi.json` was not regenerated.
 
 ## Not in package 01 (intentionally)
 

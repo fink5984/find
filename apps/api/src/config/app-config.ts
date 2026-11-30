@@ -42,6 +42,28 @@ export interface AppConfig {
   storage: { driver: "local"; localDir: string } | { driver: "s3"; s3: S3Config };
   /** Development helpers (captured mailbox endpoint). Never enabled in production. */
   devToolsEnabled: boolean;
+  /** Maximum PostgreSQL connections of this process (pg pool). */
+  databasePoolMax: number;
+  /** Package 03 auction engine. */
+  engine: EngineConfig;
+}
+
+export interface EngineConfig {
+  /** Concurrent engine transactions per instance (keep below databasePoolMax). */
+  maxConcurrentCommands: number;
+  /** Commands allowed to wait for a slot; beyond that → TEMPORARY_FAILURE (503). */
+  maxQueuedCommands: number;
+  queueTimeoutMs: number;
+  lockTimeoutMs: number;
+  statementTimeoutMs: number;
+  transactionTimeoutMs: number;
+  /** Per-actor bid command budget (per instance, per minute). */
+  bidCommandsPerMinute: number;
+  /** Run the outbox dispatcher in this process. */
+  outboxEnabled: boolean;
+  outboxIntervalMs: number;
+  /** Listen for committed events (PostgreSQL LISTEN/NOTIFY) and fan them out to SSE clients. */
+  realtimeEnabled: boolean;
 }
 
 export class ConfigError extends Error {
@@ -128,6 +150,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const devToolsEnabled = !production && bool(env.DEV_TOOLS_ENABLED, true);
 
+  const int = (name: string, fallback: number, min: number, max: number): number => {
+    const v = Number(env[name] ?? fallback);
+    if (!Number.isInteger(v) || v < min || v > max) problems.push(`${name} must be an integer ${min}-${max}`);
+    return v;
+  };
+  const databasePoolMax = int("DATABASE_POOL_MAX", 10, 2, 200);
+  const engine: EngineConfig = {
+    maxConcurrentCommands: int("ENGINE_MAX_CONCURRENT_COMMANDS", Math.max(1, databasePoolMax - 2), 1, 200),
+    maxQueuedCommands: int("ENGINE_MAX_QUEUED_COMMANDS", 2000, 0, 100_000),
+    queueTimeoutMs: int("ENGINE_QUEUE_TIMEOUT_MS", 15_000, 100, 120_000),
+    lockTimeoutMs: int("ENGINE_LOCK_TIMEOUT_MS", 5_000, 50, 60_000),
+    statementTimeoutMs: int("ENGINE_STATEMENT_TIMEOUT_MS", 10_000, 100, 120_000),
+    transactionTimeoutMs: int("ENGINE_TRANSACTION_TIMEOUT_MS", 20_000, 500, 120_000),
+    bidCommandsPerMinute: int("ENGINE_BID_COMMANDS_PER_MINUTE", 120, 1, 100_000),
+    outboxEnabled: bool(env.ENGINE_OUTBOX_ENABLED, true),
+    outboxIntervalMs: int("ENGINE_OUTBOX_INTERVAL_MS", 1_000, 50, 60_000),
+    realtimeEnabled: bool(env.ENGINE_REALTIME_ENABLED, true),
+  };
+
   if (problems.length > 0 || !nodeEnv || !logLevel) throw new ConfigError(problems);
 
   return {
@@ -147,5 +188,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mail: { transport: mailTransport as "capture" | "smtp", smtpUrl, from: env.MAIL_FROM ?? "FIND <no-reply@find.local>" },
     storage,
     devToolsEnabled,
+    databasePoolMax,
+    engine,
   };
 }

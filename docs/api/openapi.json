@@ -1,6 +1,69 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/me": {
+      "get": {
+        "operationId": "MeController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "MeDto"
+          }
+        },
+        "summary": "The signed-in user, with house memberships and effective permissions",
+        "tags": [
+          "account"
+        ]
+      },
+      "patch": {
+        "operationId": "MeController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Update profile (name, preferred language). Email and roles cannot be changed here.",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/me/deactivate": {
+      "post": {
+        "operationId": "MeController_deactivate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeactivateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Deactivate the account (requires the current password). All sessions are revoked.",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/v1/houses": {
       "get": {
         "operationId": "HousesController_list",
@@ -549,6 +612,2948 @@
         ]
       }
     },
+    "/api/v1/me/registrations": {
+      "get": {
+        "operationId": "MyRegistrationsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "account"
+        ]
+      },
+      "post": {
+        "operationId": "MyRegistrationsController_request",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/me/registrations/lookup": {
+      "get": {
+        "operationId": "MyRegistrationsController_lookup",
+        "parameters": [
+          {
+            "name": "house",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auction",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/me/registrations/{id}/respond": {
+      "post": {
+        "operationId": "MyRegistrationsController_respond",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/me/registrations/{id}/withdraw": {
+      "post": {
+        "operationId": "MyRegistrationsController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/invitations/{token}": {
+      "get": {
+        "operationId": "InvitationsController_preview",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/invitations/{token}/accept": {
+      "post": {
+        "operationId": "InvitationsController_accept",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/dashboard": {
+      "get": {
+        "operationId": "WorkspaceController_getDashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Workspace overview for the signed-in member",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/settings": {
+      "get": {
+        "operationId": "WorkspaceController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "patch": {
+        "operationId": "WorkspaceController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/audit": {
+      "get": {
+        "operationId": "WorkspaceController_getAudit",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions": {
+      "get": {
+        "operationId": "ManageAuctionsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "SCHEDULED",
+                "PUBLISHED",
+                "CANCELLED",
+                "ARCHIVED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "post": {
+        "operationId": "ManageAuctionsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuctionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}": {
+      "get": {
+        "operationId": "ManageAuctionsController_get",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "patch": {
+        "operationId": "ManageAuctionsController_update",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuctionPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "delete": {
+        "operationId": "ManageAuctionsController_remove",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/publication-check": {
+      "get": {
+        "operationId": "ManageAuctionsController_check",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/publish": {
+      "post": {
+        "operationId": "ManageAuctionsController_publish",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Publish now or schedule (publishAt). Requires confirm=true and a passing publication check.",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/unpublish": {
+      "post": {
+        "operationId": "ManageAuctionsController_unpublish",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/cancel": {
+      "post": {
+        "operationId": "ManageAuctionsController_cancel",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/archive": {
+      "post": {
+        "operationId": "ManageAuctionsController_archive",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/publication-history": {
+      "get": {
+        "operationId": "ManageAuctionsController_history",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/preview": {
+      "get": {
+        "operationId": "ManageAuctionsController_preview",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Private preview rendered through the public contract (no confidential fields)",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots": {
+      "get": {
+        "operationId": "ManageLotsController_list",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "publication",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PUBLISHED"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "missingImages",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "post": {
+        "operationId": "ManageLotsController_create",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LotInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/bulk": {
+      "post": {
+        "operationId": "ManageLotsController_bulk",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkLotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/order": {
+      "put": {
+        "operationId": "ManageLotsController_reorder",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotId}": {
+      "get": {
+        "operationId": "ManageLotsController_get",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "patch": {
+        "operationId": "ManageLotsController_update",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LotPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "delete": {
+        "operationId": "ManageLotsController_remove",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotId}/duplicate": {
+      "post": {
+        "operationId": "ManageLotsController_duplicate",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotId}/images": {
+      "post": {
+        "operationId": "ManageLotsController_attach",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachImageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotId}/images/{imageId}": {
+      "delete": {
+        "operationId": "ManageLotsController_detach",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "imageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotId}/images/order": {
+      "put": {
+        "operationId": "ManageLotsController_reorderImages",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/media": {
+      "get": {
+        "operationId": "ManageMediaController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "unattached",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "REJECTED",
+                "PENDING"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/media/uploads": {
+      "post": {
+        "operationId": "ManageMediaController_slot",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadSlotRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Request a direct-upload slot (pre-signed PUT URL). Files go straight to private storage.",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/media/{assetId}/complete": {
+      "post": {
+        "operationId": "ManageMediaController_complete",
+        "parameters": [
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/media/{assetId}/extract": {
+      "post": {
+        "operationId": "ManageMediaController_extract",
+        "parameters": [
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/media/{assetId}": {
+      "get": {
+        "operationId": "ManageMediaController_get",
+        "parameters": [
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "delete": {
+        "operationId": "ManageMediaController_remove",
+        "parameters": [
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/media/auto-match": {
+      "post": {
+        "operationId": "ManageMediaController_autoMatch",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoMatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/imports/template.xlsx": {
+      "get": {
+        "operationId": "ManageImportsController_templateXlsx",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/imports/template.csv": {
+      "get": {
+        "operationId": "ManageImportsController_templateCsv",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/imports": {
+      "post": {
+        "operationId": "ManageImportsController_upload",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/imports/{importId}/mapping": {
+      "put": {
+        "operationId": "ManageImportsController_map",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "importId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportMappingBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Set column mapping and options; returns a full validation preview (nothing is written)",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/imports/{importId}/commit": {
+      "post": {
+        "operationId": "ManageImportsController_commit",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "importId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/imports/{importId}": {
+      "delete": {
+        "operationId": "ManageImportsController_cancel",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "importId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/registrations": {
+      "get": {
+        "operationId": "ManageBiddersTeamController_registrations",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "INFO_REQUESTED",
+                "APPROVED",
+                "DECLINED",
+                "SUSPENDED",
+                "REVOKED",
+                "WITHDRAWN"
+              ]
+            }
+          },
+          {
+            "name": "auction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/registrations/{id}": {
+      "get": {
+        "operationId": "ManageBiddersTeamController_registration",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/registrations/{id}/decision": {
+      "post": {
+        "operationId": "ManageBiddersTeamController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/team": {
+      "get": {
+        "operationId": "ManageBiddersTeamController_teamList",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/team/invitations": {
+      "post": {
+        "operationId": "ManageBiddersTeamController_invite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/team/invitations/{id}": {
+      "delete": {
+        "operationId": "ManageBiddersTeamController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/team/members/{id}": {
+      "patch": {
+        "operationId": "ManageBiddersTeamController_role",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "delete": {
+        "operationId": "ManageBiddersTeamController_removeMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/team/members/{id}/suspend": {
+      "post": {
+        "operationId": "ManageBiddersTeamController_suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/team/members/{id}/reactivate": {
+      "post": {
+        "operationId": "ManageBiddersTeamController_reactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/admin/houses": {
+      "get": {
+        "operationId": "AdminController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/houses/{houseSlug}": {
+      "get": {
+        "operationId": "AdminController_get",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_update",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/houses/{houseSlug}/suspend": {
+      "post": {
+        "operationId": "AdminController_suspend",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/houses/{houseSlug}/activate": {
+      "post": {
+        "operationId": "AdminController_activate",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/houses/{houseSlug}/owner-invitations": {
+      "post": {
+        "operationId": "AdminController_inviteOwner",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/houses/{houseSlug}/members": {
+      "get": {
+        "operationId": "AdminController_members",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/houses/{houseSlug}/auctions": {
+      "get": {
+        "operationId": "AdminController_auctions",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "SCHEDULED",
+                "PUBLISHED",
+                "CANCELLED",
+                "ARCHIVED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "operationId": "AdminController_auditLog",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "house",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/bidding": {
+      "get": {
+        "operationId": "PublicBiddingController_snapshot",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Authoritative bidding snapshot of an auction and all its public lots",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/bidding-rules": {
+      "get": {
+        "operationId": "PublicBiddingController_publicRules",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public bidding rules (increments, allowed bid types, tie policy); never limits or reserves",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/events": {
+      "get": {
+        "operationId": "PublicBiddingController_auctionEvents",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 500,
+              "default": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public auction-level events after a sequence (reconnect recovery)",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/bidding": {
+      "get": {
+        "operationId": "PublicBiddingController_lotSnapshot",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Current lot bidding state: price, next minimum bid, status, public reserve indicator",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/bids": {
+      "get": {
+        "operationId": "PublicBiddingController_history",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public bid history (amount, time, type; never bidder identities or maximums)",
+        "tags": [
+          "bidding"
+        ]
+      },
+      "post": {
+        "operationId": "BidderController_bid",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceBidBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Submit a direct bid (or an advance bid before the lot opens). Idempotent by idempotencyKey.",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/events": {
+      "get": {
+        "operationId": "PublicBiddingController_lotEvents",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 500,
+              "default": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public lot events after a sequence (gap fill / reconnect)",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/stream": {
+      "get": {
+        "operationId": "PublicBiddingController_stream",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Server-sent public events of the auction (notification only; recover with snapshot + events)",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/max-bid": {
+      "put": {
+        "operationId": "BidderController_max",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMaxBidBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Create, raise (or, where allowed, lower) a private maximum bid. The maximum is never public.",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/max-bid/cancel": {
+      "post": {
+        "operationId": "BidderController_cancel",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelMaxBidBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Cancel the caller's maximum bid where the rules permit",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/me": {
+      "get": {
+        "operationId": "BidderController_myLot",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The caller's status on a lot (leading/outbid, own maximum)",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/me": {
+      "get": {
+        "operationId": "BidderController_participation",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The caller's participation: approval, limits, exposure and lots",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/commands/{key}": {
+      "get": {
+        "operationId": "BidderController_lookup",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Committed outcome of an earlier command by idempotency key (recovery after a lost response)",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/houses/{houseSlug}/auctions/{auctionSlug}/me/stream": {
+      "get": {
+        "operationId": "BidderController_myStream",
+        "parameters": [
+          {
+            "name": "houseSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Private notifications for the caller (status changed on a lot); fetch /me for details",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/me/bidding/instructions": {
+      "get": {
+        "operationId": "MyBiddingController_instructions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The caller's maximum-bid and absentee instructions (own maximums only)",
+        "tags": [
+          "bidding"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/increment-schedules": {
+      "get": {
+        "operationId": "ManageEngineController_schedules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "post": {
+        "operationId": "ManageEngineController_createSchedule",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Create a reusable, immutable increment schedule",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/bidding-rules": {
+      "get": {
+        "operationId": "ManageEngineController_getRules",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      },
+      "put": {
+        "operationId": "ManageEngineController_putRules",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Create a new version of the bidding rules (prohibited changes after bidding started are refused)",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/engine": {
+      "get": {
+        "operationId": "ManageEngineController_state",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Engine state of an auction (confidential values only with bidding.confidential)",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/engine/commands": {
+      "post": {
+        "operationId": "ManageEngineController_auctionCommand",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuctionCommandBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Auction execution transition (ENABLE_PRE_BIDDING, START, PAUSE, RESUME, COMPLETE, CANCEL)",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/engine/commands": {
+      "post": {
+        "operationId": "ManageEngineController_lotCommand",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LotCommandBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Lot execution transition (OPEN, PAUSE, RESUME, BEGIN_CLOSING, CLOSE, PASS, WITHDRAW, CANCEL, REOPEN)",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/lots/{lotNumber}/corrections": {
+      "post": {
+        "operationId": "ManageEngineController_correction",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Administrative correction (VOID_BID before closure, VOID_AWARD after) — audited, never a silent edit",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/engine/events": {
+      "get": {
+        "operationId": "ManageEngineController_events",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 500,
+              "default": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lot",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/manage/houses/{houseSlug}/auctions/{auctionSlug}/engine/stream": {
+      "get": {
+        "operationId": "ManageEngineController_stream",
+        "parameters": [
+          {
+            "name": "auctionSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/admin/engine/health": {
+      "get": {
+        "operationId": "EngineHealthController_health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Engine metrics, outbox backlog and realtime listener state",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_live",
@@ -614,6 +3619,58 @@
   "servers": [],
   "components": {
     "schemas": {
+      "UpdateMeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "preferredLocale": {
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          }
+        }
+      },
+      "DeactivateDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Current password (re-authentication)"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "ImageSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "/media/u/seed/vase-a.svg"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "alt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height",
+          "alt"
+        ]
+      },
       "HouseSummarySchema": {
         "type": "object",
         "properties": {
@@ -623,6 +3680,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageSchema"
+              }
+            ]
           },
           "city": {
             "type": "string",
@@ -742,6 +3808,15 @@
           "name": {
             "type": "string"
           },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageSchema"
+              }
+            ]
+          },
           "city": {
             "type": "string",
             "nullable": true
@@ -788,35 +3863,20 @@
           },
           "name": {
             "type": "string"
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageSchema"
+              }
+            ]
           }
         },
         "required": [
           "slug",
           "name"
-        ]
-      },
-      "ImageSchema": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "example": "/media/placeholders/vase-a.svg"
-          },
-          "width": {
-            "type": "number"
-          },
-          "height": {
-            "type": "number"
-          },
-          "alt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "width",
-          "height",
-          "alt"
         ]
       },
       "AuctionSummarySchema": {
@@ -842,9 +3902,11 @@
             "type": "string",
             "enum": [
               "PUBLISHED",
+              "PRE_BIDDING",
               "OPEN",
               "PAUSED",
-              "CLOSED"
+              "CLOSED",
+              "CANCELLED"
             ]
           },
           "startsAt": {
@@ -949,9 +4011,11 @@
             "type": "string",
             "enum": [
               "PUBLISHED",
+              "PRE_BIDDING",
               "OPEN",
               "PAUSED",
-              "CLOSED"
+              "CLOSED",
+              "CANCELLED"
             ]
           },
           "startsAt": {
@@ -1021,9 +4085,11 @@
             "type": "string",
             "enum": [
               "PUBLISHED",
+              "PRE_BIDDING",
               "OPEN",
               "PAUSED",
-              "CLOSED"
+              "CLOSED",
+              "CANCELLED"
             ]
           },
           "format": {
@@ -1115,11 +4181,14 @@
             "type": "string",
             "enum": [
               "QUEUED",
+              "PRE_BIDDING",
               "OPEN",
               "PAUSED",
+              "CLOSING",
               "SOLD",
               "UNSOLD",
-              "WITHDRAWN"
+              "WITHDRAWN",
+              "CANCELLED"
             ]
           },
           "house": {
@@ -1230,11 +4299,14 @@
             "type": "string",
             "enum": [
               "QUEUED",
+              "PRE_BIDDING",
               "OPEN",
               "PAUSED",
+              "CLOSING",
               "SOLD",
               "UNSOLD",
-              "WITHDRAWN"
+              "WITHDRAWN",
+              "CANCELLED"
             ]
           },
           "house": {
@@ -1341,6 +4413,1051 @@
           "slug",
           "name",
           "lotCount"
+        ]
+      },
+      "RequestRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "houseSlug": {
+            "type": "string"
+          },
+          "auctionSlug": {
+            "type": "string"
+          },
+          "message": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "houseSlug",
+          "auctionSlug"
+        ]
+      },
+      "RespondDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "HouseSettingsDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object"
+          },
+          "city": {
+            "type": "object"
+          },
+          "countryCode": {
+            "type": "object"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "websiteUrl": {
+            "type": "object"
+          },
+          "defaultCurrency": {
+            "type": "string",
+            "enum": [
+              "ILS",
+              "USD",
+              "EUR",
+              "GBP"
+            ]
+          },
+          "publicationStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ]
+          }
+        }
+      },
+      "IncrementRuleInput": {
+        "type": "object",
+        "properties": {
+          "fromMinor": {
+            "type": "string",
+            "example": "0"
+          },
+          "incrementMinor": {
+            "type": "string",
+            "example": "5000"
+          }
+        },
+        "required": [
+          "fromMinor",
+          "incrementMinor"
+        ]
+      },
+      "AuctionInputDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "auctionNumber": {
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "object"
+          },
+          "description": {
+            "type": "object"
+          },
+          "coverAssetId": {
+            "type": "object"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "TIMED"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "ILS",
+              "USD",
+              "EUR",
+              "GBP"
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Jerusalem"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "object"
+          },
+          "previewStartsAt": {
+            "type": "object"
+          },
+          "previewEndsAt": {
+            "type": "object"
+          },
+          "location": {
+            "type": "object"
+          },
+          "buyerPremiumBps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "taxRateBps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "taxBase": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PREMIUM",
+              "HAMMER_AND_PREMIUM"
+            ]
+          },
+          "terms": {
+            "type": "object"
+          },
+          "shippingInfo": {
+            "type": "object"
+          },
+          "collectionInfo": {
+            "type": "object"
+          },
+          "contactInfo": {
+            "type": "object"
+          },
+          "registrationRequired": {
+            "type": "boolean"
+          },
+          "registrationNotes": {
+            "type": "object"
+          },
+          "registrationClosesAt": {
+            "type": "object"
+          },
+          "biddingRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncrementRuleInput"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "format",
+          "currency",
+          "timezone",
+          "startsAt"
+        ]
+      },
+      "AuctionPatchDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "auctionNumber": {
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "object"
+          },
+          "description": {
+            "type": "object"
+          },
+          "coverAssetId": {
+            "type": "object"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "TIMED"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "ILS",
+              "USD",
+              "EUR",
+              "GBP"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "object"
+          },
+          "previewStartsAt": {
+            "type": "object"
+          },
+          "previewEndsAt": {
+            "type": "object"
+          },
+          "location": {
+            "type": "object"
+          },
+          "buyerPremiumBps": {
+            "type": "number"
+          },
+          "taxRateBps": {
+            "type": "number"
+          },
+          "taxBase": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PREMIUM",
+              "HAMMER_AND_PREMIUM"
+            ]
+          },
+          "terms": {
+            "type": "object"
+          },
+          "shippingInfo": {
+            "type": "object"
+          },
+          "collectionInfo": {
+            "type": "object"
+          },
+          "contactInfo": {
+            "type": "object"
+          },
+          "registrationRequired": {
+            "type": "boolean"
+          },
+          "registrationNotes": {
+            "type": "object"
+          },
+          "registrationClosesAt": {
+            "type": "object"
+          },
+          "biddingRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncrementRuleInput"
+            }
+          }
+        }
+      },
+      "PublishDto": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true — explicit confirmation"
+          },
+          "publishAt": {
+            "type": "string",
+            "description": "Future time → SCHEDULED; omitted/past → published now"
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
+      "TransitionNoteDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "object"
+          }
+        }
+      },
+      "LotInputDto": {
+        "type": "object",
+        "properties": {
+          "lotNumber": {
+            "type": "string",
+            "example": "24A"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "object"
+          },
+          "description": {
+            "type": "object"
+          },
+          "conditionReport": {
+            "type": "object"
+          },
+          "provenance": {
+            "type": "object"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "categorySlug": {
+            "type": "object"
+          },
+          "startingPriceMinor": {
+            "type": "string",
+            "example": "120000"
+          },
+          "estimateLowMinor": {
+            "type": "object"
+          },
+          "estimateHighMinor": {
+            "type": "object"
+          },
+          "reservePriceMinor": {
+            "type": "object",
+            "description": "CONFIDENTIAL"
+          },
+          "internalNotes": {
+            "type": "object",
+            "description": "CONFIDENTIAL"
+          },
+          "externalRef": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "lotNumber",
+          "title",
+          "startingPriceMinor"
+        ]
+      },
+      "BulkLotDto": {
+        "type": "object",
+        "properties": {
+          "lotIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "set_category",
+              "publish",
+              "unpublish",
+              "delete",
+              "withdraw"
+            ]
+          },
+          "categorySlug": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "lotIds",
+          "action"
+        ]
+      },
+      "ReorderDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "LotPatchDto": {
+        "type": "object",
+        "properties": {
+          "lotNumber": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "object"
+          },
+          "description": {
+            "type": "object"
+          },
+          "conditionReport": {
+            "type": "object"
+          },
+          "provenance": {
+            "type": "object"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "categorySlug": {
+            "type": "object"
+          },
+          "startingPriceMinor": {
+            "type": "string"
+          },
+          "estimateLowMinor": {
+            "type": "object"
+          },
+          "estimateHighMinor": {
+            "type": "object"
+          },
+          "reservePriceMinor": {
+            "type": "object"
+          },
+          "internalNotes": {
+            "type": "object"
+          },
+          "externalRef": {
+            "type": "object"
+          },
+          "publicationStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "WITHDRAWN"
+            ]
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "description": "Optimistic concurrency: the updatedAt the client last saw"
+          }
+        }
+      },
+      "AttachImageDto": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId"
+        ]
+      },
+      "UploadSlotRequestDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "byteSize": {
+            "type": "number"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "zip"
+            ]
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "byteSize"
+        ]
+      },
+      "AutoMatchDto": {
+        "type": "object",
+        "properties": {
+          "assetIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ImportMappingBody": {
+        "type": "object",
+        "properties": {
+          "mapping": {
+            "type": "object",
+            "description": "field → column index (0-based) or null",
+            "example": {
+              "lotNumber": 0,
+              "title": 1,
+              "startingPrice": 4
+            }
+          },
+          "onDuplicate": {
+            "type": "string",
+            "enum": [
+              "skip",
+              "update_drafts"
+            ]
+          }
+        },
+        "required": [
+          "mapping"
+        ]
+      },
+      "RegistrationDecisionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "decline",
+              "request_info",
+              "set_limit",
+              "suspend",
+              "revoke",
+              "reinstate"
+            ]
+          },
+          "biddingLimitMinor": {
+            "type": "object"
+          },
+          "perLotLimitMinor": {
+            "type": "object"
+          },
+          "staffMessage": {
+            "type": "object"
+          },
+          "internalNote": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "InviteDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "MANAGER",
+              "CATALOG_EDITOR",
+              "AUCTIONEER",
+              "SUPPORT",
+              "READ_ONLY"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ]
+      },
+      "ChangeRoleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "MANAGER",
+              "CATALOG_EDITOR",
+              "AUCTIONEER",
+              "SUPPORT",
+              "READ_ONLY"
+            ]
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "AdminHouseCreateDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object"
+          },
+          "city": {
+            "type": "object"
+          },
+          "countryCode": {
+            "type": "object"
+          },
+          "websiteUrl": {
+            "type": "object"
+          },
+          "defaultCurrency": {
+            "type": "string",
+            "enum": [
+              "ILS",
+              "USD",
+              "EUR",
+              "GBP"
+            ]
+          },
+          "publicationStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "timezone"
+        ]
+      },
+      "AdminHouseUpdateDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object"
+          },
+          "city": {
+            "type": "object"
+          },
+          "countryCode": {
+            "type": "object"
+          },
+          "websiteUrl": {
+            "type": "object"
+          },
+          "defaultCurrency": {
+            "type": "string",
+            "enum": [
+              "ILS",
+              "USD",
+              "EUR",
+              "GBP"
+            ]
+          },
+          "publicationStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ]
+          }
+        }
+      },
+      "SuspendDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "OwnerInviteDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "PlaceBidBody": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string",
+            "example": "125000",
+            "description": "Integer minor units as a string"
+          },
+          "currency": {
+            "type": "string",
+            "example": "ILS"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "example": "bid-2b0c6c9e-7f4a"
+          },
+          "expectedStateVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "currency",
+          "idempotencyKey"
+        ]
+      },
+      "SetMaxBidBody": {
+        "type": "object",
+        "properties": {
+          "maxAmountMinor": {
+            "type": "string",
+            "example": "500000"
+          },
+          "currency": {
+            "type": "string",
+            "example": "ILS"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MAXIMUM",
+              "FIXED"
+            ]
+          },
+          "expectedStateVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "maxAmountMinor",
+          "currency",
+          "idempotencyKey"
+        ]
+      },
+      "CancelMaxBidBody": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey"
+        ]
+      },
+      "IncrementBandBody": {
+        "type": "object",
+        "properties": {
+          "fromMinor": {
+            "type": "string",
+            "example": "0"
+          },
+          "toMinor": {
+            "type": "object",
+            "example": "10000",
+            "nullable": true
+          },
+          "incrementMinor": {
+            "type": "string",
+            "example": "1000"
+          }
+        },
+        "required": [
+          "fromMinor",
+          "toMinor",
+          "incrementMinor"
+        ]
+      },
+      "ScheduleBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncrementBandBody"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "bands"
+        ]
+      },
+      "RulesBody": {
+        "type": "object",
+        "properties": {
+          "incrementScheduleId": {
+            "type": "string"
+          },
+          "increments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncrementBandBody"
+            }
+          },
+          "minimumBidMinor": {
+            "type": "string"
+          },
+          "maxBidMinor": {
+            "type": "object",
+            "nullable": true
+          },
+          "directBids": {
+            "type": "boolean"
+          },
+          "maxBids": {
+            "type": "boolean"
+          },
+          "absenteeBids": {
+            "type": "boolean"
+          },
+          "jumpBidsAllowed": {
+            "type": "boolean"
+          },
+          "offIncrementPolicy": {
+            "type": "string",
+            "enum": [
+              "REJECT",
+              "ACCEPT"
+            ]
+          },
+          "advanceResolution": {
+            "type": "string",
+            "enum": [
+              "IMMEDIATE",
+              "AT_OPEN"
+            ]
+          },
+          "preBidCutoffAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "proxyReductionPolicy": {
+            "type": "string",
+            "enum": [
+              "DISALLOW",
+              "ALLOW_ABOVE_PRICE"
+            ]
+          },
+          "proxyCancellationPolicy": {
+            "type": "string",
+            "enum": [
+              "DISALLOW",
+              "WHEN_NOT_LEADING"
+            ]
+          },
+          "reserveVisibility": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "SHOW_MET"
+            ]
+          },
+          "approvalRequired": {
+            "type": "boolean"
+          },
+          "aggregateLimitPolicy": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "MAX_COMMITMENT"
+            ]
+          },
+          "defaultPerLotLimitMinor": {
+            "type": "object",
+            "nullable": true
+          },
+          "reopenPolicy": {
+            "type": "string",
+            "enum": [
+              "DISALLOW",
+              "UNSOLD_ONLY"
+            ]
+          },
+          "auctioneerOverridePolicy": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "RESERVE_OVERRIDE_WITH_AUTHORIZATION"
+            ]
+          },
+          "reason": {
+            "type": "object"
+          }
+        }
+      },
+      "AuctionCommandBody": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "ENABLE_PRE_BIDDING",
+              "START",
+              "PAUSE",
+              "RESUME",
+              "COMPLETE",
+              "CANCEL"
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "command",
+          "idempotencyKey"
+        ]
+      },
+      "LotCommandBody": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PAUSE",
+              "RESUME",
+              "BEGIN_CLOSING",
+              "CLOSE",
+              "PASS",
+              "WITHDRAW",
+              "CANCEL",
+              "REOPEN"
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "object"
+          },
+          "expectedStateVersion": {
+            "type": "number"
+          },
+          "sellBelowReserve": {
+            "type": "boolean",
+            "description": "CLOSE only: sell below reserve (auction.correct + rules policy + reason)"
+          }
+        },
+        "required": [
+          "command",
+          "idempotencyKey"
+        ]
+      },
+      "CorrectionBody": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "VOID_BID",
+              "VOID_AWARD"
+            ]
+          },
+          "bidSequence": {
+            "type": "number",
+            "description": "VOID_BID: public sequence of the bid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 5
+          },
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "reason",
+          "idempotencyKey"
         ]
       },
       "HealthSchema": {

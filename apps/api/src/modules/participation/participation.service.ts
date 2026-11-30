@@ -9,6 +9,7 @@ import { AuditService } from "../audit/audit.service.js";
 import { money } from "../catalog/catalog.mapper.js";
 import { publicAuctionWhere } from "../catalog/visibility.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
+import { lockBidderExclusive } from "../auction-engine/infrastructure/engine.repository.js";
 import { mailTemplates, MailService } from "../mail/mail.service.js";
 import type { RegistrationDecisionDto } from "../manage/dto.js";
 
@@ -37,6 +38,7 @@ const regSelect = {
   id: true,
   status: true,
   biddingLimitMinor: true,
+  perLotLimitMinor: true,
   buyerMessage: true,
   staffMessage: true,
   internalNote: true,
@@ -82,6 +84,7 @@ export class ParticipationService {
     if (existing && existing.status !== "WITHDRAWN") throw conflict("ALREADY_REGISTERED");
 
     const id = await this.prisma.client.$transaction(async (tx) => {
+      await lockBidderExclusive(tx, actor.userId); // every registration change is ordered with bid commands
       const reg = existing
         ? await tx.bidderRegistration.update({ where: { id: existing.id }, data: { status: "PENDING", buyerMessage: message, staffMessage: null, decidedAt: null, decidedById: null }, select: { id: true } })
         : await tx.bidderRegistration.create({ data: { houseId: a.houseId, auctionId: a.id, userId: actor.userId, buyerMessage: message }, select: { id: true } });
@@ -97,6 +100,7 @@ export class ParticipationService {
     if (!reg) throw notFound("Registration");
     if (reg.status !== "INFO_REQUESTED") throw conflict("NO_INFORMATION_REQUESTED");
     await this.prisma.client.$transaction(async (tx) => {
+      await lockBidderExclusive(tx, actor.userId);
       await tx.bidderRegistration.update({ where: { id }, data: { status: "PENDING", buyerMessage: message } });
       await tx.bidderRegistrationEvent.create({ data: { registrationId: id, houseId: reg.houseId, actorUserId: actor.userId, fromStatus: "INFO_REQUESTED", toStatus: "PENDING", note: message } });
       await this.audit.record({ actorUserId: actor.userId, houseId: reg.houseId, action: "registration.info_provided", targetType: "bidder_registration", targetId: id, requestId }, tx);
@@ -109,6 +113,7 @@ export class ParticipationService {
     if (!reg) throw notFound("Registration");
     if (!["PENDING", "INFO_REQUESTED", "APPROVED"].includes(reg.status)) throw conflict("CANNOT_WITHDRAW");
     await this.prisma.client.$transaction(async (tx) => {
+      await lockBidderExclusive(tx, actor.userId);
       await tx.bidderRegistration.update({ where: { id }, data: { status: "WITHDRAWN" } });
       await tx.bidderRegistrationEvent.create({ data: { registrationId: id, houseId: reg.houseId, actorUserId: actor.userId, fromStatus: reg.status, toStatus: "WITHDRAWN" } });
       await this.audit.record({ actorUserId: actor.userId, houseId: reg.houseId, action: "registration.withdrawn", targetType: "bidder_registration", targetId: id, requestId }, tx);
@@ -174,6 +179,7 @@ export class ParticipationService {
       bidder: r.user,
       auction: r.auction,
       biddingLimit: r.biddingLimitMinor === null ? null : money(r.biddingLimitMinor, c),
+      perLotLimit: r.perLotLimitMinor === null ? null : money(r.perLotLimitMinor, c),
       buyerMessage: r.buyerMessage,
       staffMessage: r.staffMessage,
       internalNote: r.internalNote,
@@ -214,31 +220,36 @@ export class ParticipationService {
   async decide(house: HouseContext, actor: Actor, id: string, d: RegistrationDecisionDto, requestId: string | null): Promise<RegistrationDto> {
     const reg = await this.prisma.client.bidderRegistration.findFirst({
       where: { id, houseId: house.id },
-      select: { id: true, status: true, userId: true, biddingLimitMinor: true, user: { select: { email: true } }, auction: { select: { title: true, slug: true } } },
+      select: { id: true, status: true, userId: true, biddingLimitMinor: true, perLotLimitMinor: true, user: { select: { email: true } }, auction: { select: { title: true, slug: true } } },
     });
     if (!reg) throw notFound("Registration");
     if (reg.userId === actor.userId) throw forbidden("CANNOT_DECIDE_OWN_REGISTRATION");
     const rule = DECISIONS[d.action];
     if (!rule.from.includes(reg.status)) throw conflict(`INVALID_TRANSITION_${reg.status}_${d.action.toUpperCase()}`);
     if (d.action === "request_info" && !d.staffMessage) throw invalid("staffMessage", "REQUIRED");
-    if (d.action === "set_limit" && d.biddingLimitMinor === undefined) throw invalid("biddingLimitMinor", "REQUIRED");
+    if (d.action === "set_limit" && d.biddingLimitMinor === undefined && d.perLotLimitMinor === undefined) throw invalid("biddingLimitMinor", "REQUIRED");
 
     const to = rule.to ?? reg.status;
     const limit = d.biddingLimitMinor !== undefined ? (d.biddingLimitMinor === null ? null : BigInt(d.biddingLimitMinor)) : reg.biddingLimitMinor;
+    const perLot = d.perLotLimitMinor !== undefined ? (d.perLotLimitMinor === null ? null : BigInt(d.perLotLimitMinor)) : reg.perLotLimitMinor;
     await this.prisma.client.$transaction(async (tx) => {
+      // Package 03: serialises with bid commands evaluating this bidder (fair exclusive lock), so a
+      // suspension/revocation/limit change applies to every command ordered after it.
+      await lockBidderExclusive(tx, reg.userId);
       await tx.bidderRegistration.update({
         where: { id: reg.id },
         data: {
           status: to,
           biddingLimitMinor: limit,
+          perLotLimitMinor: perLot,
           ...(d.staffMessage !== undefined ? { staffMessage: d.staffMessage } : {}),
           ...(d.internalNote !== undefined ? { internalNote: d.internalNote } : {}),
           decidedById: actor.userId,
           decidedAt: new Date(),
         },
       });
-      await tx.bidderRegistrationEvent.create({ data: { registrationId: reg.id, houseId: house.id, actorUserId: actor.userId, fromStatus: reg.status, toStatus: to, biddingLimitMinor: limit, note: d.staffMessage ?? null } });
-      await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: `registration.${d.action}`, targetType: "bidder_registration", targetId: reg.id, requestId, metadata: { from: reg.status, to, limitChanged: limit !== reg.biddingLimitMinor } }, tx);
+      await tx.bidderRegistrationEvent.create({ data: { registrationId: reg.id, houseId: house.id, actorUserId: actor.userId, fromStatus: reg.status, toStatus: to, biddingLimitMinor: limit, perLotLimitMinor: perLot, note: d.staffMessage ?? null } });
+      await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: `registration.${d.action}`, targetType: "bidder_registration", targetId: reg.id, requestId, metadata: { from: reg.status, to, limitChanged: limit !== reg.biddingLimitMinor, perLotLimitChanged: perLot !== reg.perLotLimitMinor } }, tx);
     });
     if (to !== reg.status) {
       const [he, en] = STATUS_TEXT[to];

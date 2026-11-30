@@ -38,6 +38,7 @@ describe("parseLotSearch", () => {
       category: "art-design",
       house: undefined,
       when: "past",
+      whenExplicit: true,
       sort: "price_desc",
       page: 2,
     });
@@ -46,15 +47,29 @@ describe("parseLotSearch", () => {
       category: undefined,
       house: undefined,
       when: "upcoming",
+      whenExplicit: false,
       sort: "catalog",
       page: 1,
     });
     expect(parseLotSearch({ page: ["3", "4"] }).page).toBe(3);
+    expect(parseLotSearch({ when: "upcoming" }).whenExplicit).toBe(true);
   });
 
   it("defaults past auctions to latest-first", () => {
     expect(parseAuctionList({ when: "past" }).sort).toBe("starts_latest");
     expect(parseAuctionList({}).sort).toBe("starts_soon");
+  });
+
+  it("marks the time window and sort as automatic unless the URL names them", () => {
+    expect(parseAuctionList({})).toMatchObject({ when: "upcoming", whenExplicit: false, sortExplicit: false });
+    expect(parseAuctionList({ when: "upcoming", sort: "title" })).toMatchObject({ whenExplicit: true, sortExplicit: true });
+    expect(parseAuctionList({ when: "soon" }).whenExplicit).toBe(false);
+  });
+
+  it("keeps an explicitly chosen 'upcoming' window in URLs", () => {
+    expect(routes.lots("he", { when: "upcoming" })).toBe("/he/lots?when=upcoming");
+    expect(routes.lots("he", {})).toBe("/he/lots");
+    expect(routes.auctions("he", { when: "upcoming", page: 1 })).toBe("/he/auctions?when=upcoming");
   });
 });
 

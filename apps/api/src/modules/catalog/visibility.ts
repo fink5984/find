@@ -22,6 +22,8 @@ export const publicHouseWhere = {
 
 export const publicAuctionWhere = {
   publicationStatus: "PUBLISHED",
+  // Package 03: simulator/test sandbox auctions are never public (also a DB CHECK).
+  isSandbox: false,
   house: publicHouseWhere,
 } as const satisfies Prisma.AuctionWhereInput;
 
@@ -30,10 +32,10 @@ export const publicLotWhere = {
   auction: publicAuctionWhere,
 } as const satisfies Prisma.LotWhereInput;
 
-/** Upcoming = not yet closed (upcoming, open or paused); past = closed. */
+/** Upcoming = not yet closed (upcoming, pre-bidding, open or paused); past = closed or cancelled. */
 export function auctionWhenFilter(when: "upcoming" | "past" | "all"): Prisma.AuctionWhereInput {
-  if (when === "upcoming") return { runState: { in: ["UPCOMING", "OPEN", "PAUSED"] } };
-  if (when === "past") return { runState: "CLOSED" };
+  if (when === "upcoming") return { runState: { in: ["UPCOMING", "PRE_BIDDING", "OPEN", "PAUSED"] } };
+  if (when === "past") return { runState: { in: ["CLOSED", "CANCELLED"] } };
   return {};
 }
 

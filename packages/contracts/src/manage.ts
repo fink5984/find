@@ -9,7 +9,8 @@ import type { HouseRole, Permission } from "./permissions.js";
 export const AUCTION_PUBLICATION_STATUSES = ["DRAFT", "SCHEDULED", "PUBLISHED", "CANCELLED", "ARCHIVED"] as const;
 export type AuctionPublicationStatus = (typeof AUCTION_PUBLICATION_STATUSES)[number];
 
-export const AUCTION_RUN_STATES = ["UPCOMING", "OPEN", "PAUSED", "CLOSED"] as const;
+/** Auction execution states (docs/AUCTION_STATE_MACHINE.md). UPCOMING = pending, CLOSED = completed. */
+export const AUCTION_RUN_STATES = ["UPCOMING", "PRE_BIDDING", "OPEN", "PAUSED", "CLOSED", "CANCELLED"] as const;
 export type AuctionRunState = (typeof AUCTION_RUN_STATES)[number];
 
 export const TAX_BASES = ["NONE", "PREMIUM", "HAMMER_AND_PREMIUM"] as const;
@@ -369,6 +370,8 @@ export interface RegistrationDto {
   bidder: { id: string; name: string; email: string; emailVerified: boolean };
   auction: { slug: string; title: string; currency: string };
   biddingLimit: MoneyDto | null;
+  /** Package 03: maximum commitment on any single lot (null = no per-lot limit). */
+  perLotLimit?: MoneyDto | null;
   buyerMessage: string | null;
   staffMessage: string | null;
   internalNote: string | null;
@@ -379,10 +382,10 @@ export interface RegistrationDto {
 }
 
 export type RegistrationDecision =
-  | { action: "approve"; biddingLimitMinor?: string | null; internalNote?: string | null }
+  | { action: "approve"; biddingLimitMinor?: string | null; perLotLimitMinor?: string | null; internalNote?: string | null }
   | { action: "decline"; staffMessage?: string | null; internalNote?: string | null }
   | { action: "request_info"; staffMessage: string; internalNote?: string | null }
-  | { action: "set_limit"; biddingLimitMinor: string | null }
+  | { action: "set_limit"; biddingLimitMinor?: string | null; perLotLimitMinor?: string | null }
   | { action: "suspend"; staffMessage?: string | null; internalNote?: string | null }
   | { action: "revoke"; staffMessage?: string | null; internalNote?: string | null }
   | { action: "reinstate" };

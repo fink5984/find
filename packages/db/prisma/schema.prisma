@@ -9,7 +9,7 @@
 //   Rates (buyer's premium, tax): integer basis points (1% = 100 bps).
 // - Time: TIMESTAMPTZ (UTC). Display timezone: IANA name.
 // - CHECK constraints live in the migration SQL (Prisma does not model them).
-// - No bids / proxy bids yet — the bid engine arrives in package 03.
+// - Package 03: auction engine tables (bids, proxy instructions, events, outbox, awards) at the end.
 
 generator client {
   provider            = "prisma-client"
@@ -55,9 +55,11 @@ enum AuctionPublicationStatus {
 /// Auction execution state — owned by the future bidding/auction-operations modules (package 03+).
 enum AuctionRunState {
   UPCOMING
+  PRE_BIDDING
   OPEN
   PAUSED
   CLOSED
+  CANCELLED
 
   @@map("auction_run_state")
 }
@@ -81,11 +83,14 @@ enum TaxBase {
 /// Lot lifecycle (docs/ARCHITECTURE.md). Transitions are owned by the future bidding module.
 enum LotStatus {
   QUEUED
+  PRE_BIDDING
   OPEN
   PAUSED
+  CLOSING
   SOLD
   UNSOLD
   WITHDRAWN
+  CANCELLED
 
   @@map("lot_status")
 }
@@ -208,6 +213,14 @@ model User {
   accounts      Account[]
   memberships   HouseMembership[]
   registrations BidderRegistration[]
+
+  engineCommands    AuctionCommand[]
+  proxyInstructions ProxyInstruction[]
+  bids              Bid[]
+  leadingLots       LotBiddingState[]
+  exposures         BidderExposure[]
+  corrections       AdministrativeCorrection[]
+  awards            AuctionAward[]
 
   @@map("app_user")
 }
@@ -339,7 +352,7 @@ model AuctionHouse {
   createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  logoAsset     MediaAsset?  @relation("HouseLogo", fields: [logoAssetId], references: [id], onDelete: Restrict)
+  logoAsset     MediaAsset?          @relation("HouseLogo", fields: [logoAssetId], references: [id], onDelete: Restrict)
   auctions      Auction[]
   lots          Lot[]
   images        LotImage[]
@@ -348,6 +361,8 @@ model AuctionHouse {
   media         MediaAsset[]
   imports       CatalogImport[]
   registrations BidderRegistration[]
+
+  incrementSchedules BidIncrementSchedule[]
 
   @@unique([sourceProvider, sourceHouseId])
   @@index([publicationStatus, name])
@@ -479,6 +494,8 @@ model Auction {
   importBatchId        String?                  @map("import_batch_id") @db.Uuid
   importedAt           DateTime?                @map("imported_at") @db.Timestamptz(3)
   lastSyncedAt         DateTime?                @map("last_synced_at") @db.Timestamptz(3)
+  /// Phase 03: isolated simulator/test auction — never public (CHECK), driven by the engine only.
+  isSandbox            Boolean                  @default(false) @map("is_sandbox")
   createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -488,6 +505,17 @@ model Auction {
   imports       CatalogImport[]
   registrations BidderRegistration[]
   publications  AuctionPublicationEvent[]
+
+  ruleVersions      AuctionRuleVersion[]
+  execution         AuctionExecution?
+  engineCommands    AuctionCommand[]
+  proxyInstructions ProxyInstruction[]
+  bids              Bid[]
+  lotStates         LotBiddingState[]
+  exposures         BidderExposure[]
+  events            AuctionEvent[]
+  corrections       AdministrativeCorrection[]
+  awards            AuctionAward[]
 
   @@unique([houseId, slug])
   @@unique([houseId, auctionNumber])
@@ -563,6 +591,14 @@ model Lot {
   auction  Auction      @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
   category Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   images   LotImage[]
+
+  biddingState      LotBiddingState?
+  engineCommands    AuctionCommand[]
+  proxyInstructions ProxyInstruction[]
+  bids              Bid[]
+  events            AuctionEvent[]
+  corrections       AdministrativeCorrection[]
+  awards            AuctionAward[]
 
   @@unique([auctionId, lotNumber])
   @@unique([auctionId, sortOrder])
@@ -642,9 +678,9 @@ model MediaAsset {
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  house         AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  house         AuctionHouse   @relation(fields: [houseId], references: [id], onDelete: Restrict)
   lotImages     LotImage[]
-  coverAuctions Auction[]    @relation("AuctionCover")
+  coverAuctions Auction[]      @relation("AuctionCover")
   logoHouses    AuctionHouse[] @relation("HouseLogo")
 
   @@unique([id, houseId])
@@ -711,6 +747,8 @@ model BidderRegistration {
   status            RegistrationStatus @default(PENDING)
   /// Maximum total the bidder may commit, minor units of the auction currency (null = no limit set).
   biddingLimitMinor BigInt?            @map("bidding_limit_minor")
+  /// Phase 03: maximum commitment on any single lot (null = auction default / no limit).
+  perLotLimitMinor  BigInt?            @map("per_lot_limit_minor")
   /// Visible to the buyer and staff.
   buyerMessage      String?            @map("buyer_message") @db.VarChar(2000)
   /// Message from staff shown to the buyer (e.g. information requested).
@@ -742,6 +780,7 @@ model BidderRegistrationEvent {
   fromStatus        RegistrationStatus? @map("from_status")
   toStatus          RegistrationStatus  @map("to_status")
   biddingLimitMinor BigInt?             @map("bidding_limit_minor")
+  perLotLimitMinor  BigInt?             @map("per_lot_limit_minor")
   note              String?             @db.VarChar(2000)
   occurredAt        DateTime            @default(now()) @map("occurred_at") @db.Timestamptz(3)
 
@@ -922,4 +961,474 @@ model HistoricalImportIssue {
   @@index([batchId, kind, resolvedAt])
   @@index([sourceRef])
   @@map("historical_import_issue")
+}
+
+/**
+ * ------------------------------------------------------------------
+ */
+/**
+ * Phase 03 — auction engine (docs/AUCTION_ENGINE.md)
+ * Hand-reviewed SQL adds what Prisma cannot model: CHECK constraints, partial unique indexes
+ * (one ACTIVE proxy instruction per bidder+lot, one non-voided award per lot, event sequences),
+ * append-only triggers and the historical-auction guard triggers.
+ */
+/**
+ * ------------------------------------------------------------------
+ */
+
+enum BidType {
+  DIRECT
+  AUTOMATIC
+
+  @@map("bid_type")
+}
+
+enum BidSource {
+  ONLINE
+  ABSENTEE
+  PROXY
+  FLOOR
+  TELEPHONE
+  INTEGRATION
+
+  @@map("bid_source")
+}
+
+enum ProxyInstructionKind {
+  MAXIMUM
+  FIXED
+
+  @@map("proxy_instruction_kind")
+}
+
+enum ProxyInstructionStatus {
+  ACTIVE
+  EXHAUSTED
+  CANCELLED
+  WON
+  LOST
+  CLOSED
+
+  @@map("proxy_instruction_status")
+}
+
+enum AuctionCommandStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+
+  @@map("auction_command_status")
+}
+
+enum LotOutcome {
+  SOLD
+  UNSOLD
+  RESERVE_NOT_MET
+  WITHDRAWN
+  CANCELLED
+
+  @@map("lot_outcome")
+}
+
+enum AwardStatus {
+  AWAITING_SETTLEMENT
+  VOIDED
+
+  @@map("award_status")
+}
+
+enum OutboxStatus {
+  PENDING
+  DELIVERED
+  FAILED
+
+  @@map("outbox_status")
+}
+
+enum AuctionEventVisibility {
+  PUBLIC
+  PRIVATE
+
+  @@map("auction_event_visibility")
+}
+
+/// Reusable, immutable increment schedule of a house (a change creates a new schedule).
+model BidIncrementSchedule {
+  id          String   @id @db.Uuid
+  houseId     String   @map("house_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  house        AuctionHouse         @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  bands        BidIncrementBand[]
+  ruleVersions AuctionRuleVersion[]
+
+  @@unique([id, houseId])
+  @@index([houseId, createdAt])
+  @@map("bid_increment_schedule")
+}
+
+/// [fromMinor, toMinor): lower bound inclusive, upper exclusive; last band open-ended (null).
+model BidIncrementBand {
+  id             String  @id @db.Uuid
+  scheduleId     String  @map("schedule_id") @db.Uuid
+  houseId        String  @map("house_id") @db.Uuid
+  position       Int
+  fromMinor      BigInt  @map("from_minor")
+  toMinor        BigInt? @map("to_minor")
+  incrementMinor BigInt  @map("increment_minor")
+
+  schedule BidIncrementSchedule @relation(fields: [scheduleId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@unique([scheduleId, position])
+  @@unique([scheduleId, fromMinor])
+  @@map("bid_increment_band")
+}
+
+/// One immutable version of the bidding rules of an auction.
+model AuctionRuleVersion {
+  id                       String    @id @db.Uuid
+  houseId                  String    @map("house_id") @db.Uuid
+  auctionId                String    @map("auction_id") @db.Uuid
+  version                  Int
+  currency                 String    @db.Char(3)
+  incrementScheduleId      String    @map("increment_schedule_id") @db.Uuid
+  minimumBidMinor          BigInt    @default(0) @map("minimum_bid_minor")
+  maxBidMinor              BigInt?   @map("max_bid_minor")
+  directBidsEnabled        Boolean   @default(true) @map("direct_bids_enabled")
+  proxyBidsEnabled         Boolean   @default(true) @map("proxy_bids_enabled")
+  absenteeBidsEnabled      Boolean   @default(true) @map("absentee_bids_enabled")
+  jumpBidsAllowed          Boolean   @default(true) @map("jump_bids_allowed")
+  offIncrementPolicy       String    @default("REJECT") @map("off_increment_policy") @db.VarChar(20)
+  advanceResolution        String    @default("IMMEDIATE") @map("advance_resolution") @db.VarChar(20)
+  preBidCutoffAt           DateTime? @map("pre_bid_cutoff_at") @db.Timestamptz(3)
+  proxyReductionPolicy     String    @default("DISALLOW") @map("proxy_reduction_policy") @db.VarChar(20)
+  proxyCancellationPolicy  String    @default("WHEN_NOT_LEADING") @map("proxy_cancellation_policy") @db.VarChar(20)
+  reserveVisibility        String    @default("SHOW_MET") @map("reserve_visibility") @db.VarChar(20)
+  approvalRequired         Boolean   @default(true) @map("approval_required")
+  aggregateLimitPolicy     String    @default("MAX_COMMITMENT") @map("aggregate_limit_policy") @db.VarChar(20)
+  defaultPerLotLimitMinor  BigInt?   @map("default_per_lot_limit_minor")
+  reopenPolicy             String    @default("UNSOLD_ONLY") @map("reopen_policy") @db.VarChar(20)
+  auctioneerOverridePolicy String    @default("NONE") @map("auctioneer_override_policy") @db.VarChar(40)
+  tiePolicy                String    @default("EARLIEST_SEQUENCE") @map("tie_policy") @db.VarChar(30)
+  reason                   String?   @db.VarChar(500)
+  createdById              String?   @map("created_by_id") @db.Uuid
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  auction    Auction              @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  schedule   BidIncrementSchedule @relation(fields: [incrementScheduleId, houseId], references: [id, houseId], onDelete: Restrict)
+  executions AuctionExecution[]
+  bids       Bid[]
+  awards     AuctionAward[]
+
+  @@unique([auctionId, version])
+  @@unique([id, houseId])
+  @@map("auction_rule_version")
+}
+
+/// Auction-level execution aggregate. auction.run_state changes only while this row is locked.
+model AuctionExecution {
+  auctionId        String    @id @map("auction_id") @db.Uuid
+  houseId          String    @map("house_id") @db.Uuid
+  ruleVersionId    String    @map("rule_version_id") @db.Uuid
+  sequence         BigInt    @default(0)
+  publicSequence   BigInt    @default(0) @map("public_sequence")
+  stateVersion     BigInt    @default(0) @map("state_version")
+  biddingStartedAt DateTime? @map("bidding_started_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  auction     Auction            @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  ruleVersion AuctionRuleVersion @relation(fields: [ruleVersionId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@unique([auctionId, houseId])
+  @@map("auction_execution")
+}
+
+/// Idempotency record + command audit (accepted and rejected commands).
+model AuctionCommand {
+  id             String               @id @db.Uuid
+  houseId        String               @map("house_id") @db.Uuid
+  auctionId      String               @map("auction_id") @db.Uuid
+  lotId          String?              @map("lot_id") @db.Uuid
+  actorUserId    String               @map("actor_user_id") @db.Uuid
+  commandType    String               @map("command_type") @db.VarChar(40)
+  idempotencyKey String               @map("idempotency_key") @db.VarChar(100)
+  payloadHash    String               @map("payload_hash") @db.Char(64)
+  status         AuctionCommandStatus @default(PENDING)
+  rejectionCode  String?              @map("rejection_code") @db.VarChar(60)
+  httpStatus     Int?                 @map("http_status")
+  /// The committed outcome returned to the actor (may include the actor's own maximum).
+  response       Json?
+  correlationId  String?              @map("correlation_id") @db.VarChar(64)
+  receivedAt     DateTime             @map("received_at") @db.Timestamptz(3)
+  completedAt    DateTime?            @map("completed_at") @db.Timestamptz(3)
+  durationMs     Int?                 @map("duration_ms")
+
+  auction      Auction                    @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  lot          Lot?                       @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  actor        User                       @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  instructions ProxyInstruction[]
+  history      ProxyInstructionHistory[]
+  bids         Bid[]
+  corrections  AdministrativeCorrection[]
+
+  @@unique([actorUserId, auctionId, idempotencyKey])
+  @@index([lotId, receivedAt])
+  @@index([auctionId, status, receivedAt])
+  @@map("auction_command")
+}
+
+/// CONFIDENTIAL: max_minor is visible only to its owner and authorised staff.
+model ProxyInstruction {
+  id               String                 @id @db.Uuid
+  houseId          String                 @map("house_id") @db.Uuid
+  auctionId        String                 @map("auction_id") @db.Uuid
+  lotId            String                 @map("lot_id") @db.Uuid
+  bidderId         String                 @map("bidder_id") @db.Uuid
+  kind             ProxyInstructionKind   @default(MAXIMUM)
+  source           BidSource
+  maxMinor         BigInt                 @map("max_minor")
+  currency         String                 @db.Char(3)
+  status           ProxyInstructionStatus @default(ACTIVE)
+  /// Lot sequence at which the current maximum was established (tie-break: lower wins).
+  prioritySequence BigInt                 @map("priority_sequence")
+  createdCommandId String                 @map("created_command_id") @db.Uuid
+  version          Int                    @default(1)
+  endedSequence    BigInt?                @map("ended_sequence")
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  lot            Lot                       @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  auction        Auction                   @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  bidder         User                      @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+  createdCommand AuctionCommand            @relation(fields: [createdCommandId], references: [id], onDelete: Restrict)
+  history        ProxyInstructionHistory[]
+  bids           Bid[]
+
+  @@unique([id, houseId])
+  @@index([lotId, status])
+  @@index([auctionId, bidderId, status])
+  @@map("proxy_instruction")
+}
+
+model ProxyInstructionHistory {
+  id               String                 @id @db.Uuid
+  houseId          String                 @map("house_id") @db.Uuid
+  instructionId    String                 @map("instruction_id") @db.Uuid
+  action           String                 @db.VarChar(20)
+  previousMaxMinor BigInt?                @map("previous_max_minor")
+  newMaxMinor      BigInt?                @map("new_max_minor")
+  statusAfter      ProxyInstructionStatus @map("status_after")
+  commandId        String?                @map("command_id") @db.Uuid
+  lotSequence      BigInt                 @map("lot_sequence")
+  occurredAt       DateTime               @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  instruction ProxyInstruction @relation(fields: [instructionId, houseId], references: [id, houseId], onDelete: Restrict)
+  command     AuctionCommand?  @relation(fields: [commandId], references: [id], onDelete: Restrict)
+
+  @@index([instructionId, occurredAt])
+  @@map("proxy_instruction_history")
+}
+
+/// Accepted bid. Append-only (only a one-time void through a correction is allowed).
+model Bid {
+  id                   String    @id @db.Uuid
+  houseId              String    @map("house_id") @db.Uuid
+  auctionId            String    @map("auction_id") @db.Uuid
+  lotId                String    @map("lot_id") @db.Uuid
+  bidderId             String?   @map("bidder_id") @db.Uuid
+  amountMinor          BigInt    @map("amount_minor")
+  currency             String    @db.Char(3)
+  bidType              BidType   @map("bid_type")
+  source               BidSource
+  lotSequence          BigInt    @map("lot_sequence")
+  commandId            String    @map("command_id") @db.Uuid
+  proxyInstructionId   String?   @map("proxy_instruction_id") @db.Uuid
+  ruleVersionId        String    @map("rule_version_id") @db.Uuid
+  receivedAt           DateTime  @map("received_at") @db.Timestamptz(3)
+  acceptedAt           DateTime  @map("accepted_at") @db.Timestamptz(3)
+  voidedByCorrectionId String?   @map("voided_by_correction_id") @db.Uuid
+
+  lot         Lot                       @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  auction     Auction                   @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  bidder      User?                     @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+  command     AuctionCommand            @relation(fields: [commandId], references: [id], onDelete: Restrict)
+  instruction ProxyInstruction?         @relation(fields: [proxyInstructionId, houseId], references: [id, houseId], onDelete: Restrict)
+  ruleVersion AuctionRuleVersion        @relation(fields: [ruleVersionId, houseId], references: [id, houseId], onDelete: Restrict)
+  voidedBy    AdministrativeCorrection? @relation(fields: [voidedByCorrectionId, houseId], references: [id, houseId], onDelete: Restrict)
+  leadingIn   LotBiddingState[]
+  awards      AuctionAward[]
+
+  @@unique([id, houseId])
+  @@unique([lotId, lotSequence])
+  @@index([auctionId, bidderId])
+  @@index([commandId])
+  @@map("bid")
+}
+
+/// Hot per-lot row. lot.status changes only while this row is locked FOR UPDATE.
+model LotBiddingState {
+  lotId             String      @id @map("lot_id") @db.Uuid
+  houseId           String      @map("house_id") @db.Uuid
+  auctionId         String      @map("auction_id") @db.Uuid
+  currency          String      @db.Char(3)
+  currentPriceMinor BigInt?     @map("current_price_minor")
+  leaderBidderId    String?     @map("leader_bidder_id") @db.Uuid
+  leadingBidId      String?     @map("leading_bid_id") @db.Uuid
+  bidCount          Int         @default(0) @map("bid_count")
+  sequence          BigInt      @default(0)
+  publicSequence    BigInt      @default(0) @map("public_sequence")
+  stateVersion      BigInt      @default(0) @map("state_version")
+  reserveMet        Boolean     @default(false) @map("reserve_met")
+  outcome           LotOutcome?
+  openedAt          DateTime?   @map("opened_at") @db.Timestamptz(3)
+  closingStartedAt  DateTime?   @map("closing_started_at") @db.Timestamptz(3)
+  closedAt          DateTime?   @map("closed_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  lot        Lot     @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  auction    Auction @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  leader     User?   @relation(fields: [leaderBidderId], references: [id], onDelete: Restrict)
+  leadingBid Bid?    @relation(fields: [leadingBidId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@unique([lotId, houseId])
+  @@index([auctionId])
+  @@index([auctionId, leaderBidderId])
+  @@map("lot_bidding_state")
+}
+
+/// Per (auction, bidder) lock row serialising commands that change a bidder's commitments.
+model BidderExposure {
+  auctionId   String   @map("auction_id") @db.Uuid
+  bidderId    String   @map("bidder_id") @db.Uuid
+  houseId     String   @map("house_id") @db.Uuid
+  lockVersion BigInt   @default(0) @map("lock_version")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  auction Auction @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+
+  @@id([auctionId, bidderId])
+  @@map("bidder_exposure")
+}
+
+/// Append-only authoritative event history. private_payload is staff-only.
+model AuctionEvent {
+  id              String                 @id @db.Uuid
+  houseId         String                 @map("house_id") @db.Uuid
+  auctionId       String                 @map("auction_id") @db.Uuid
+  lotId           String?                @map("lot_id") @db.Uuid
+  eventType       String                 @map("event_type") @db.VarChar(60)
+  schemaVersion   Int                    @default(1) @map("schema_version") @db.SmallInt
+  sequence        BigInt
+  publicSequence  BigInt?                @map("public_sequence")
+  stateVersion    BigInt                 @map("state_version")
+  visibility      AuctionEventVisibility
+  actorUserId     String?                @map("actor_user_id") @db.Uuid
+  subjectBidderId String?                @map("subject_bidder_id") @db.Uuid
+  correlationId   String?                @map("correlation_id") @db.VarChar(64)
+  causationId     String?                @map("causation_id") @db.Uuid
+  occurredAt      DateTime               @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  publicPayload   Json?                  @map("public_payload")
+  privatePayload  Json                   @default("{}") @map("private_payload")
+
+  auction     Auction                    @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  lot         Lot?                       @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  outbox      OutboxMessage?
+  corrections AdministrativeCorrection[]
+  awards      AuctionAward[]
+
+  @@unique([id, houseId])
+  @@index([auctionId, occurredAt])
+  @@index([causationId])
+  @@map("auction_event")
+}
+
+model OutboxMessage {
+  id            String       @id @db.Uuid
+  eventId       String       @unique @map("event_id") @db.Uuid
+  houseId       String       @map("house_id") @db.Uuid
+  auctionId     String       @map("auction_id") @db.Uuid
+  lotId         String?      @map("lot_id") @db.Uuid
+  partitionKey  String       @map("partition_key") @db.VarChar(80)
+  sequence      BigInt
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedBy      String?      @map("locked_by") @db.VarChar(80)
+  lockedUntil   DateTime?    @map("locked_until") @db.Timestamptz(3)
+  lastError     String?      @map("last_error") @db.VarChar(500)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  deliveredAt   DateTime?    @map("delivered_at") @db.Timestamptz(3)
+
+  event AuctionEvent @relation(fields: [eventId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@unique([eventId, houseId])
+  @@index([partitionKey, sequence])
+  @@map("outbox_message")
+}
+
+/// Append-only record of an authorised administrative correction.
+model AdministrativeCorrection {
+  id              String   @id @db.Uuid
+  houseId         String   @map("house_id") @db.Uuid
+  auctionId       String   @map("auction_id") @db.Uuid
+  lotId           String?  @map("lot_id") @db.Uuid
+  actorUserId     String   @map("actor_user_id") @db.Uuid
+  commandId       String   @map("command_id") @db.Uuid
+  correctionType  String   @map("correction_type") @db.VarChar(40)
+  targetType      String   @map("target_type") @db.VarChar(40)
+  targetId        String   @map("target_id") @db.Uuid
+  reason          String   @db.VarChar(1000)
+  previousState   Json     @map("previous_state")
+  correctedState  Json     @map("corrected_state")
+  financialImpact String   @map("financial_impact") @db.VarChar(40)
+  eventId         String?  @map("event_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  auction      Auction        @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  lot          Lot?           @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  actor        User           @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  command      AuctionCommand @relation(fields: [commandId], references: [id], onDelete: Restrict)
+  event        AuctionEvent?  @relation(fields: [eventId, houseId], references: [id, houseId], onDelete: Restrict)
+  voidedBids   Bid[]
+  voidedAwards AuctionAward[]
+
+  @@unique([id, houseId])
+  @@index([auctionId, createdAt])
+  @@map("administrative_correction")
+}
+
+/// Operational award created by the FIND engine (never for imported historical results).
+model AuctionAward {
+  id                   String      @id @db.Uuid
+  houseId              String      @map("house_id") @db.Uuid
+  auctionId            String      @map("auction_id") @db.Uuid
+  lotId                String      @map("lot_id") @db.Uuid
+  winnerBidderId       String      @map("winner_bidder_id") @db.Uuid
+  winningBidId         String      @map("winning_bid_id") @db.Uuid
+  hammerMinor          BigInt      @map("hammer_minor")
+  currency             String      @db.Char(3)
+  closureEventId       String      @map("closure_event_id") @db.Uuid
+  ruleVersionId        String      @map("rule_version_id") @db.Uuid
+  closedAt             DateTime    @map("closed_at") @db.Timestamptz(3)
+  status               AwardStatus @default(AWAITING_SETTLEMENT)
+  belowReserveOverride Boolean     @default(false) @map("below_reserve_override")
+  voidedByCorrectionId String?     @map("voided_by_correction_id") @db.Uuid
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lot          Lot                       @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Restrict)
+  auction      Auction                   @relation(fields: [auctionId, houseId], references: [id, houseId], onDelete: Restrict)
+  winner       User                      @relation(fields: [winnerBidderId], references: [id], onDelete: Restrict)
+  winningBid   Bid                       @relation(fields: [winningBidId, houseId], references: [id, houseId], onDelete: Restrict)
+  closureEvent AuctionEvent              @relation(fields: [closureEventId, houseId], references: [id, houseId], onDelete: Restrict)
+  ruleVersion  AuctionRuleVersion        @relation(fields: [ruleVersionId, houseId], references: [id, houseId], onDelete: Restrict)
+  voidedBy     AdministrativeCorrection? @relation(fields: [voidedByCorrectionId, houseId], references: [id, houseId], onDelete: Restrict)
+
+  @@index([auctionId, closedAt])
+  @@index([winnerBidderId])
+  @@map("auction_award")
 }

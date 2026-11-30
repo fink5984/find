@@ -10,7 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@find/db";
 import type { StorageDriver } from "../media/storage.js";
-import { CONTENT_TYPE_BY_FORMAT, displayKeyFor, EXTENSION_BY_FORMAT, renderDerivatives, thumbKeyFor } from "../media/image-derivatives.js";
+import { CONTENT_TYPE_BY_FORMAT, displayKeyFor, EXTENSION_BY_FORMAT, IMPORT_IMAGE_FORMATS, renderDerivatives, thumbKeyFor } from "../media/image-derivatives.js";
 import { markImagesSynced } from "./persist.js";
 import { sleep } from "./safe-http.js";
 import type { ImportIssue, NormalizedImage } from "./types.js";
@@ -116,7 +116,7 @@ export class HistoricalMediaImporter {
     } catch (error) {
       return this.fail(existing?.id ?? null, ref, "IMAGE_DOWNLOAD_FAILED", errorText(error), stats, issues);
     }
-    const rendered = await renderDerivatives(original);
+    const rendered = await renderDerivatives(original, IMPORT_IMAGE_FORMATS);
     if (!rendered.ok) return this.fail(existing?.id ?? null, ref, `IMAGE_${rendered.reason}`, rendered.reason, stats, issues);
     // Identical bytes arriving from two URLs at once are stored once: serialize per content hash.
     return this.withContentLock(`${houseId}:${rendered.sha256}`, () => this.store(houseId, img, ref, existing?.id ?? null, original, rendered, stats, issues));

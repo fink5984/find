@@ -125,6 +125,10 @@ export function money(amountMinor: bigint, currency: string): MoneyDto {
 export function publicStatus(publicationStatus: string, runState: string): PublicAuctionStatus {
   if (publicationStatus !== "PUBLISHED") throw new Error(`Refusing to serialise non-public auction (${publicationStatus})`);
   switch (runState) {
+    case "PRE_BIDDING":
+      return "PRE_BIDDING";
+    case "CANCELLED":
+      return "CANCELLED";
     case "OPEN":
       return "OPEN";
     case "PAUSED":

@@ -2,12 +2,14 @@
 
 > **FIND is a working name.** The brand is defined once in [`packages/config/src/brand.ts`](packages/config/src/brand.ts).
 
-This repository holds **package 01**: the foundation plus a working, read-only public marketplace backed by PostgreSQL:
+This repository holds packages 01–03 of the platform:
 
-- **Data and API:** a real database, a versioned REST API with OpenAPI docs, and an idempotent seed of illustrative data.
-- **Website:** a bilingual (Hebrew RTL / English LTR) Next.js site built on a shared design system that follows the **Modern Premium** reference in [`design/find_v3_design_reference.html`](design/find_v3_design_reference.html).
+- **Marketplace (01):** a real PostgreSQL database, a versioned REST API with OpenAPI docs, and a bilingual (Hebrew RTL / English LTR) Next.js site on a shared design system that follows the **Modern Premium** reference in [`design/find_v3_design_reference.html`](design/find_v3_design_reference.html).
+- **Identity and house portal (02, 02.5):** accounts, staff roles, catalogue publishing, media, bidder approvals, and imported historical results.
+- **Auction engine (03):** a transactional bidding engine with direct, maximum and absentee bids, versioned rules, reserves, limits, events, an outbox, realtime streams, an isolated simulator and benchmarks. See [`docs/AUCTION_ENGINE.md`](docs/AUCTION_ENGINE.md).
+  - **Test harness only:** it is not deployed for real-money auctions.
 
-Out of scope here: bidding, accounts and payments. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for what is done and what comes next.
+Out of scope: the live auction studio, timed-auction scheduling, payments and settlement. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for what is done and what comes next.
 
 | | |
 |---|---|
@@ -15,6 +17,7 @@ Out of scope here: bidding, accounts and payments. See [`docs/IMPLEMENTATION_STA
 | Database | [`docs/DB_SCHEMA.md`](docs/DB_SCHEMA.md) · seed data: [`docs/SEED_DATA.md`](docs/SEED_DATA.md) |
 | Routes & API map | [`docs/ROUTES.md`](docs/ROUTES.md) · OpenAPI: [`docs/api/openapi.json`](docs/api/openapi.json) |
 | Operations (logs, errors, rate limits) | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
+| Auction engine | [`docs/AUCTION_ENGINE.md`](docs/AUCTION_ENGINE.md) · [rules](docs/BIDDING_RULES.md) · [states](docs/AUCTION_STATE_MACHINE.md) · [events](docs/AUCTION_EVENTS.md) · [concurrency](docs/CONCURRENCY_STRATEGY.md) · [API](docs/BIDDING_API.md) · [test report](docs/AUCTION_TEST_REPORT.md) |
 | Rules for coding agents | [`AGENTS.md`](AGENTS.md) |
 
 ## Repository layout
@@ -107,6 +110,23 @@ If `TEST_DATABASE_URL` is missing:
 
 CI runs the full chain on GitHub Actions with a PostgreSQL service ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
+## Auction engine: simulator and benchmark
+
+The simulator runs only against `SIM_DATABASE_URL` or `TEST_DATABASE_URL`, whose database name must contain `sim` or `test`. It creates DRAFT `sim-` houses and **sandbox** auctions that are never public, with fictional `@sim.example` bidders.
+
+```powershell
+pnpm --filter @find/api build
+pnpm sim setup --lots 3 --bidders 10            # isolated sandbox auction, started, lots open
+pnpm sim bid --lot 1 --bidder 0 --amount 10000  # direct bid (minor units)
+pnpm sim max --lot 1 --bidder 1 --amount 50000  # maximum bid
+pnpm sim op PAUSE ; pnpm sim op RESUME ; pnpm sim op CLOSE --lot 1
+pnpm sim state ; pnpm sim verify ; pnpm sim replay
+pnpm sim scenario all                           # proxy war, absentee, duplicates, close/pause races, lost response, worker crash
+pnpm sim bench --bidders 200 --lots 10 --commands 4000 --concurrency 16 --processes 3
+pnpm sim cleanup                                # removes all sim- data (simulation/test database only)
+pnpm --filter @find/api outbox:worker           # optional standalone outbox worker
+```
+
 ## Other commands
 
 ```powershell
@@ -116,6 +136,14 @@ pnpm --filter @find/api openapi             # regenerate docs/api/openapi.json (
 node scripts/generate-placeholders.mjs      # regenerate placeholder SVGs
 ```
 
-## Illustrative data
+## Data
 
-All houses, auctions, lots, prices and images are **fictional**, written or generated for this project. Nothing was scraped. See [`docs/SEED_DATA.md`](docs/SEED_DATA.md).
+- **Seed (fictional):** the demo houses, auctions, lots, prices and placeholder images created by `pnpm db:seed` are fictional and written for this project. See [`docs/SEED_DATA.md`](docs/SEED_DATA.md).
+- **Historical import (real):** closed auctions of Tiferet and Genazym, imported from Bidspirit's public read-only feed on the project owner's recorded authorization. See [`docs/HISTORICAL_IMPORT.md`](docs/HISTORICAL_IMPORT.md) for the source, rights, commands and the measured results.
+
+```powershell
+pnpm import:historical discover --house all                          # discovery manifest (read-only)
+pnpm import:historical dry-run --house tiferet                       # validation report (read-only)
+pnpm import:historical import --house tiferet --target development   # import every authorized completed auction
+pnpm import:historical verify                                        # compare the DB with the manifest
+```

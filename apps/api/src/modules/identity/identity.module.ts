@@ -4,6 +4,7 @@ import { ROLE_PERMISSIONS, type MeDto } from "@find/contracts";
 import { IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 import { conflict, invalid } from "../../common/errors.js";
 import { PrismaService } from "../../database/prisma.service.js";
+import { lockBidderExclusive } from "../auction-engine/infrastructure/engine.repository.js";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthService } from "./auth.service.js";
 import { type Actor, AuthGuard, CurrentActor, HouseAccessGuard, RequestId, SessionResolver, SuperAdminGuard } from "./guards.js";
@@ -95,6 +96,7 @@ export class MeController {
       if (owners <= 1) throw conflict("SOLE_OWNER");
     }
     await this.prisma.client.$transaction(async (tx) => {
+      await lockBidderExclusive(tx, actor.userId); // ordered with in-flight bid commands (package 03)
       await tx.user.update({ where: { id: actor.userId }, data: { status: "DEACTIVATED", deactivatedAt: new Date() } });
       await tx.session.deleteMany({ where: { userId: actor.userId } });
       await this.audit.record({ actorUserId: actor.userId, action: "account.deactivated", targetType: "user", targetId: actor.userId, requestId }, tx);

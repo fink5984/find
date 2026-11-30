@@ -31,7 +31,7 @@ export const en: Dictionary = {
   },
   footer: {
     tagline: "Every lot is the start of a story.",
-    note: "Development build · all data shown is sample data",
+    note: "Development build",
   },
   common: {
     all: "All",
@@ -58,17 +58,22 @@ export const en: Dictionary = {
   status: {
     auction: {
       PUBLISHED: "Upcoming",
+      PRE_BIDDING: "Advance bidding open",
       OPEN: "Open now",
       PAUSED: "Paused",
       CLOSED: "Ended",
+      CANCELLED: "Cancelled",
     },
     lot: {
       QUEUED: "Awaiting sale",
+      PRE_BIDDING: "Advance bids open",
       OPEN: "Open",
       PAUSED: "Paused",
+      CLOSING: "Closing now",
       SOLD: "Sold",
       UNSOLD: "Unsold",
       WITHDRAWN: "Withdrawn",
+      CANCELLED: "Cancelled",
     },
     format: {
       LIVE: "Live auction",
@@ -102,6 +107,11 @@ export const en: Dictionary = {
     allAuctions: "All auctions",
     emptyLots: "No published lots in upcoming auctions yet.",
     emptyAuctions: "There are no upcoming auctions right now.",
+    ctaAuctionsPast: "Past auctions",
+    featuredTitlePast: "Lots from recent sales",
+    featuredSubtitlePast: "A selection from the catalogues of recently held sales",
+    pastTitle: "Recently held auctions",
+    pastSubtitle: "Catalogues and results of the latest sales",
   },
   lots: {
     title: "All lots",
@@ -143,9 +153,9 @@ export const en: Dictionary = {
     location: "Location",
     about: "About this lot",
     noDescription: "No description was provided for this lot.",
-    bidDisabled: "Bidding — coming soon",
-    bidUnavailableTitle: "Bidding is not available yet",
-    bidUnavailableBody: "The price shown is the starting price set by the auction house. Bidding opens in the next phase of the platform.",
+    bidDisabled: "Bidding — not open yet",
+    bidUnavailableTitle: "Bidding has not opened yet",
+    bidUnavailableBody: "The price shown is the starting price set by the auction house. The house opens bidding on this lot ahead of the sale.",
     premiumNote: "Prices exclude buyer's premium and taxes, per the auction house's terms.",
     withdrawnNote: "This lot has been withdrawn and will not be offered.",
     previousLot: "Previous lot",

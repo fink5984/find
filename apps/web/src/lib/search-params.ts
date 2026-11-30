@@ -42,18 +42,25 @@ export interface LotSearchState {
   category?: string;
   house?: string;
   when: AuctionWhen;
+  /**
+   * False when the URL names no (valid) time window: the page then shows upcoming lots, or
+   * falls back to past ones when nothing is upcoming (e.g. a catalogue of historical sales).
+   */
+  whenExplicit: boolean;
   sort: LotSort;
   page: number;
 }
 
 export function parseLotSearch(sp: RawSearchParams): LotSearchState {
   const q = first(sp, "q")?.trim().slice(0, SEARCH.maxQueryLength);
+  const rawWhen = first(sp, "when");
   return {
     q: q || undefined,
     category: slug(first(sp, "category")),
     house: slug(first(sp, "house")),
     // Default: lots of upcoming and open auctions (what visitors can still act on).
-    when: oneOf(first(sp, "when"), AUCTION_WHEN, "upcoming"),
+    when: oneOf(rawWhen, AUCTION_WHEN, "upcoming"),
+    whenExplicit: (AUCTION_WHEN as readonly string[]).includes(rawWhen ?? ""),
     sort: oneOf(first(sp, "sort"), LOT_SORTS, "catalog"),
     page: parsePage(first(sp, "page")),
   };
@@ -62,16 +69,27 @@ export function parseLotSearch(sp: RawSearchParams): LotSearchState {
 export interface AuctionListState {
   house?: string;
   when: Exclude<AuctionWhen, "all">;
+  /** See LotSearchState.whenExplicit. */
+  whenExplicit: boolean;
   sort: AuctionSort;
+  /** False when the sort is the time window's default (it then follows a fallback window). */
+  sortExplicit: boolean;
   page: number;
 }
 
+export const defaultAuctionSort = (when: Exclude<AuctionWhen, "all">): AuctionSort => (when === "past" ? "starts_latest" : "starts_soon");
+
 export function parseAuctionList(sp: RawSearchParams): AuctionListState {
-  const when = oneOf(first(sp, "when"), ["upcoming", "past"] as const, "upcoming");
+  const rawWhen = first(sp, "when");
+  const when = oneOf(rawWhen, ["upcoming", "past"] as const, "upcoming");
+  const rawSort = first(sp, "sort");
+  const sortExplicit = (AUCTION_SORTS as readonly string[]).includes(rawSort ?? "");
   return {
     house: slug(first(sp, "house")),
     when,
-    sort: oneOf(first(sp, "sort"), AUCTION_SORTS, when === "past" ? "starts_latest" : "starts_soon"),
+    whenExplicit: rawWhen === "upcoming" || rawWhen === "past",
+    sort: oneOf(rawSort, AUCTION_SORTS, defaultAuctionSort(when)),
+    sortExplicit,
     page: parsePage(first(sp, "page")),
   };
 }

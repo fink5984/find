@@ -41,6 +41,8 @@ const env = {
 };
 const steps = [
   { cwd: path.join(root, "packages/db"), args: ["exec", "prisma", "migrate", "deploy"] },
+  // Leftovers of earlier e2e/integration/simulator runs (test database only).
+  { cwd: path.join(root, "apps/api"), args: ["exec", "node", "dist/cli/test-db-cleanup.js"] },
   { cwd: path.join(root, "packages/db"), args: ["run", "seed"] },
   { cwd: path.join(root, "apps/api"), args: ["exec", "node", "dist/cli/seed-dev-users.js"] },
   { cwd: path.join(root, "apps/api"), args: ["exec", "node", "dist/cli/media-sync.js"] },

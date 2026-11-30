@@ -34,8 +34,12 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
-    { name: "mobile-390", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 } },
+    { name: "desktop", testIgnore: /workflow\.spec\.ts/, use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    { name: "mobile-390", testIgnore: /workflow\.spec\.ts/, use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 } },
+    // The end-to-end workflow publishes a new house and opens bidding; it runs after the
+    // read-only suites so their catalogue counts never see its data mid-run (cleaned up by
+    // e2e/prepare-db.mjs before the next run).
+    { name: "workflow", testMatch: /workflow\.spec\.ts/, dependencies: ["desktop", "mobile-390"], use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
   ],
   webServer: [
     {

@@ -193,7 +193,10 @@ describe.skipIf(!hasTestDb)("historical import (PostgreSQL + local storage)", ()
     expect(detail.status).toBe(200);
     expect(detail.body).toMatchObject({ lotNumber: "1", status: "SOLD", title: "פריט ראשון" });
     expect(detail.body.images[0].url).toMatch(/^\/media\/u\//);
-    expect(JSON.stringify(detail.body)).not.toMatch(/sourceContent|rightsStatus|img\.fixture\.test|soldPrice/);
+    // The published sold price of a SOLD historical lot is public by design (Tiferet follow-up);
+    // provenance fields and source URLs never are.
+    expect(detail.body.soldPrice).toEqual({ amountMinor: "160000", currency: "USD" });
+    expect(JSON.stringify(detail.body)).not.toMatch(/sourceContent|rightsStatus|img\.fixture\.test|soldPriceBasis/);
   });
 
   it("re-running is idempotent: no duplicate houses, auctions, lots, images or categories", async () => {

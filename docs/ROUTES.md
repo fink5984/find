@@ -44,3 +44,9 @@ Response shapes are defined in [`packages/contracts/src/index.ts`](../packages/c
 - **Money:** `{ amountMinor: string, currency }`.
 - **Pages:** `{ items, page, pageSize, total, totalPages }`.
 - **Errors:** `{ error: { code, message, details?, requestId? } }`.
+
+## Package 03 — bidding endpoints
+
+Public snapshots, history, events and streams; bidder commands (bids, maximum bids, cancellation, status, recovery lookup); staff rules, engine commands, corrections, events and streams; platform engine health. The full contract is in [BIDDING_API.md](BIDDING_API.md).
+
+The lot page (`/{locale}/houses/{h}/auctions/{a}/lots/{n}`) shows the live bid panel when the house has initialised bidding for the sale. Otherwise, and always for imported historical sales, it keeps the static starting-price or result box.

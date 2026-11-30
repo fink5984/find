@@ -27,12 +27,21 @@ function varied(lots: LotSummaryDto[], count: number): LotSummaryDto[] {
 
 export default async function HomePage({ params }: { params: LocaleParams }) {
   const { locale, t } = await resolveLocale(params);
-  const [lots, auctions, categories] = await Promise.all([
+  const [upcomingLots, upcomingAuctions, categories] = await Promise.all([
     api.lots({ when: "upcoming", sort: "catalog", pageSize: 60 }),
     api.auctions({ when: "upcoming", sort: "starts_soon", pageSize: 3 }),
     api.categories(),
   ]);
-  const featured = varied(lots.items, 6);
+  // Nothing upcoming (e.g. a catalogue of historical sales): feature the most recent past sales.
+  const pastMode = upcomingLots.total === 0 && upcomingAuctions.total === 0;
+  let lots = upcomingLots.items;
+  let auctions = upcomingAuctions.items;
+  if (pastMode) {
+    auctions = (await api.auctions({ when: "past", sort: "starts_latest", pageSize: 3 })).items;
+    const catalogues = await Promise.all(auctions.map((a) => api.auctionLots(a.house.slug, a.slug, { sort: "catalog", pageSize: 20 })));
+    lots = catalogues.flatMap((c) => c?.items ?? []);
+  }
+  const featured = varied(lots, 6);
   const hero = featured.find((l) => l.primaryImage) ?? null;
 
   return (
@@ -47,7 +56,7 @@ export default async function HomePage({ params }: { params: LocaleParams }) {
               {t.home.ctaLots} <Icon name="arrow" />
             </Link>
             <Link href={routes.auctions(locale)} className={buttonClass({ variant: "outline" })}>
-              {t.home.ctaAuctions}
+              {pastMode ? t.home.ctaAuctionsPast : t.home.ctaAuctions}
             </Link>
           </div>
         </div>
@@ -79,8 +88,8 @@ export default async function HomePage({ params }: { params: LocaleParams }) {
       <section className="f-section" aria-labelledby="featured-title">
         <SectionHeader
           id="featured-title"
-          title={t.home.featuredTitle}
-          subtitle={t.home.featuredSubtitle}
+          title={pastMode ? t.home.featuredTitlePast : t.home.featuredTitle}
+          subtitle={pastMode ? t.home.featuredSubtitlePast : t.home.featuredSubtitle}
           action={
             <Link href={routes.lots(locale)} className="f-textbtn">
               {t.common.viewAll} <Icon name="arrow" />
@@ -93,15 +102,15 @@ export default async function HomePage({ params }: { params: LocaleParams }) {
       <section className="f-section" aria-labelledby="upcoming-title">
         <SectionHeader
           id="upcoming-title"
-          title={t.home.upcomingTitle}
-          subtitle={t.home.upcomingSubtitle}
+          title={pastMode ? t.home.pastTitle : t.home.upcomingTitle}
+          subtitle={pastMode ? t.home.pastSubtitle : t.home.upcomingSubtitle}
           action={
             <Link href={routes.auctions(locale)} className="f-textbtn">
               {t.home.allAuctions} <Icon name="arrow" />
             </Link>
           }
         />
-        {auctions.items.length ? <AuctionRows auctions={auctions.items} locale={locale} t={t} /> : <NoResults title={t.home.emptyAuctions} />}
+        {auctions.length ? <AuctionRows auctions={auctions} locale={locale} t={t} /> : <NoResults title={t.home.emptyAuctions} />}
       </section>
     </>
   );

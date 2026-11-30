@@ -347,7 +347,9 @@ export class ManageAuctionsService {
       const regs = await this.prisma.client.bidderRegistration.count({ where: { auctionId: a.id, status: { notIn: ["WITHDRAWN", "DECLINED"] } } });
       if (regs > 0) throw conflict("REGISTRATIONS_EXIST_CANCEL_INSTEAD");
     }
-    if (to === "ARCHIVED" && a.publicationStatus === "PUBLISHED" && a.runState !== "CLOSED") throw conflict("ONLY_CLOSED_AUCTIONS_CAN_BE_ARCHIVED");
+    if (to === "ARCHIVED" && a.publicationStatus === "PUBLISHED" && a.runState !== "CLOSED" && a.runState !== "CANCELLED") throw conflict("ONLY_CLOSED_AUCTIONS_CAN_BE_ARCHIVED");
+    // Package 03: a sale in execution is cancelled through the engine (closes lots and instructions).
+    if (to === "CANCELLED" && ["PRE_BIDDING", "OPEN", "PAUSED"].includes(a.runState)) throw conflict("USE_AUCTION_ENGINE_CANCEL");
     if (to === "CANCELLED" && !note) throw invalid("note", "REASON_REQUIRED");
     await this.prisma.client.$transaction(async (tx) => {
       await tx.auction.update({ where: { id: a.id }, data: { publicationStatus: to, ...(to === "DRAFT" ? { publishAt: null } : {}), updatedById: actor.userId } });

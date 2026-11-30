@@ -5,6 +5,7 @@ import { JsonLogger } from "./common/logger.js";
 import { APP_CONFIG, type AppConfig } from "./config/app-config.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
+import { AuctionEngineModule } from "./modules/auction-engine/auction-engine.module.js";
 import { AuditModule } from "./modules/audit/audit.service.js";
 import { CatalogModule } from "./modules/catalog/catalog.module.js";
 import { HealthModule } from "./modules/health/health.js";
@@ -21,7 +22,8 @@ import { TenancyModule } from "./modules/tenancy/houses.js";
  *  Platform: database, audit, mail, identity (auth + guards), jobs.
  *  Domains:  tenancy (houses, team, invitations), catalog (public read side), media,
  *            manage (house workspace), participation (bidder approvals), admin (platform).
- * Bidding, realtime and settlement arrive as separate modules in later packages.
+ *  Package 03: auction-engine (bidding rules, commands, events/outbox, realtime fan-out).
+ * Live room, timed scheduling and settlement arrive as separate modules in later packages.
  */
 @Module({})
 export class AppModule {
@@ -44,6 +46,7 @@ export class AppModule {
         ParticipationModule,
         ManageModule,
         AdminModule,
+        AuctionEngineModule,
         JobsModule,
         HealthModule,
       ],

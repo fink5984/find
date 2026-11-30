@@ -2,7 +2,7 @@
   "name": "@find/api",
   "version": "0.1.0",
   "private": true,
-  "description": "FIND REST API (NestJS modular monolith). Public read-only catalogue in package 01.",
+  "description": "FIND REST API (NestJS modular monolith): catalogue, identity, house workspace, auction engine.",
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
@@ -19,7 +19,9 @@
     "seed:users": "node --env-file-if-exists=../../.env dist/cli/seed-dev-users.js",
     "media:sync": "node --env-file-if-exists=../../.env dist/cli/media-sync.js",
     "media:set": "node --env-file-if-exists=../../.env dist/cli/set-media.js",
-    "import:historical": "node --env-file-if-exists=../../.env dist/cli/historical-import.js"
+    "import:historical": "node --env-file-if-exists=../../.env dist/cli/historical-import.js",
+    "sim": "node --env-file-if-exists=../../.env dist/cli/auction-sim.js",
+    "outbox:worker": "node --env-file-if-exists=../../.env dist/cli/outbox-worker.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1181.0",

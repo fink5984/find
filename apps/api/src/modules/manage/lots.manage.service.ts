@@ -5,6 +5,7 @@ import { conflict, invalid, notFound } from "../../common/errors.js";
 import { skipTake, toPage } from "../../common/pagination.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
+import { lockForCatalogEdit } from "../auction-engine/infrastructure/engine.repository.js";
 import { escapeLike } from "../catalog/visibility.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
 import { MediaService } from "../media/media.service.js";
@@ -161,8 +162,19 @@ export class ManageLotsService {
       ...(patch.status !== undefined ? { status: patch.status } : {}),
       updatedById: actor.userId,
     };
+    const touchesExecution = patch.status !== undefined || patch.startingPriceMinor !== undefined || patch.reservePriceMinor !== undefined;
     try {
-      const row = await this.prisma.client.lot.update({ where: { id: lot.id }, data, select: manageLotSelect });
+      const row = await this.prisma.client.$transaction(async (tx) => {
+        if (touchesExecution) {
+          // Package 03: once the engine runs, status changes go through engine commands and the
+          // opening/reserve prices are frozen as soon as anything was bid or instructed.
+          const exec = await lockForCatalogEdit(tx, a.id, [lot.id]);
+          const st = exec.lots.get(lot.id);
+          if (patch.status !== undefined && (exec.runState !== "UPCOMING" || !["QUEUED", "WITHDRAWN"].includes(st?.status ?? lot.status))) throw conflict("USE_AUCTION_ENGINE");
+          if ((patch.startingPriceMinor !== undefined || patch.reservePriceMinor !== undefined) && ((st?.sequence ?? 0n) > 0n || !["QUEUED", "PRE_BIDDING", "WITHDRAWN"].includes(st?.status ?? lot.status))) throw conflict("PRICING_LOCKED_AFTER_BIDDING_STARTED");
+        }
+        return tx.lot.update({ where: { id: lot.id }, data, select: manageLotSelect });
+      });
       const fields = Object.keys(patch).filter((k) => k !== "expectedUpdatedAt");
       await this.audit.record({
         actorUserId: actor.userId,
@@ -266,7 +278,13 @@ export class ManageLotsService {
       const found = new Set(lots.map((l) => l.id));
       const result: BulkResultDto = { updated: 0, skipped: op.lotIds.filter((id) => !found.has(id)).map((lotId) => ({ lotId, reason: "NOT_FOUND" })) };
       const ok: string[] = [];
+      // Withdrawals take the engine's locks; once the engine runs they must use engine commands.
+      const exec = op.action === "withdraw" ? await lockForCatalogEdit(tx, a.id, lots.map((l) => l.id)) : null;
       for (const l of lots) {
+        if (exec && (exec.runState !== "UPCOMING" || exec.lots.get(l.id)?.status !== "QUEUED")) {
+          result.skipped.push({ lotId: l.id, reason: "USE_AUCTION_ENGINE" });
+          continue;
+        }
         if (op.action === "delete" && l.publicationStatus === "PUBLISHED") result.skipped.push({ lotId: l.id, reason: "PUBLISHED_LOT_PROTECTED" });
         else if (op.action === "unpublish" && l.publicationStatus === "PUBLISHED" && a.publicationStatus === "PUBLISHED") result.skipped.push({ lotId: l.id, reason: "USE_WITHDRAW_FOR_PUBLISHED_LOTS" });
         else if (op.action === "publish" && l.status === "WITHDRAWN") result.skipped.push({ lotId: l.id, reason: "WITHDRAWN" });

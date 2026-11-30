@@ -34,7 +34,7 @@ export const he = {
   },
   footer: {
     tagline: "כל פריט הוא התחלה של סיפור.",
-    note: "גרסת פיתוח · כל הנתונים באתר הם נתוני הדגמה",
+    note: "גרסת פיתוח",
   },
   common: {
     all: "הכול",
@@ -61,17 +61,22 @@ export const he = {
   status: {
     auction: {
       PUBLISHED: "מכירה קרובה",
+      PRE_BIDDING: "פתוחה להצעות מוקדמות",
       OPEN: "פעילה עכשיו",
       PAUSED: "מושהית",
       CLOSED: "הסתיימה",
+      CANCELLED: "בוטלה",
     },
     lot: {
       QUEUED: "ממתין למכירה",
+      PRE_BIDDING: "פתוח להצעות מוקדמות",
       OPEN: "פתוח",
       PAUSED: "מושהה",
+      CLOSING: "נסגר עכשיו",
       SOLD: "נמכר",
       UNSOLD: "לא נמכר",
       WITHDRAWN: "נמשך מהמכירה",
+      CANCELLED: "בוטל",
     },
     format: {
       LIVE: "מכירה חיה",
@@ -105,6 +110,12 @@ export const he = {
     allAuctions: "כל המכירות",
     emptyLots: "עדיין אין פריטים מפורסמים במכירות קרובות.",
     emptyAuctions: "אין כרגע מכירות קרובות.",
+    // Shown when no sale is upcoming: the catalogue of recently ended sales.
+    ctaAuctionsPast: "מכירות שהתקיימו",
+    featuredTitlePast: "פריטים ממכירות אחרונות",
+    featuredSubtitlePast: "מבחר מהקטלוגים של המכירות שהתקיימו לאחרונה",
+    pastTitle: "מכירות שהתקיימו לאחרונה",
+    pastSubtitle: "קטלוגים ותוצאות של המכירות האחרונות",
   },
   lots: {
     title: "כל הפריטים",
@@ -146,9 +157,9 @@ export const he = {
     location: "מיקום",
     about: "אודות הפריט",
     noDescription: "לא נמסר תיאור לפריט זה.",
-    bidDisabled: "הגשת הצעות — בקרוב",
-    bidUnavailableTitle: "הגשת הצעות אינה זמינה עדיין",
-    bidUnavailableBody: "המחיר המוצג הוא מחיר הפתיחה שקבע בית המכירות. אפשרות ההצעה תיפתח בשלב הבא של הפלטפורמה.",
+    bidDisabled: "הגשת הצעות — טרם נפתחה",
+    bidUnavailableTitle: "הגשת הצעות עדיין לא נפתחה",
+    bidUnavailableBody: "המחיר המוצג הוא מחיר הפתיחה שקבע בית המכירות. בית המכירות יפתח את ההצעות לפריט זה לקראת המכירה.",
     premiumNote: "המחירים אינם כוללים עמלת קונה ומסים לפי תנאי בית המכירות.",
     withdrawnNote: "פריט זה נמשך מהמכירה ולא יוצע בה.",
     previousLot: "הפריט הקודם",

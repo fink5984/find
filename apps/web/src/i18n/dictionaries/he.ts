@@ -1,6 +1,7 @@
 import { heAdmin } from "./he-admin";
 import { heLive } from "./he-live";
 import { heApp } from "./he-app";
+import { heMe } from "./he-me";
 
 /**
  * Hebrew (default) UI dictionary. UI chrome only — catalogue content (titles, descriptions)
@@ -92,6 +93,8 @@ export const he = {
     price_asc: "מחיר פתיחה: מהנמוך",
     price_desc: "מחיר פתיחה: מהגבוה",
     newest: "נוספו לאחרונה",
+    sold_desc: "מחיר מכירה: מהגבוה",
+    sold_asc: "מחיר מכירה: מהנמוך",
     starts_soon: "מועד: הקרוב ביותר",
     starts_latest: "מועד: המאוחר ביותר",
     title: "שם המכירה",
@@ -193,6 +196,7 @@ export const he = {
   ...heApp,
   ...heLive,
   ...heAdmin,
+  ...heMe,
 };
 
 /** Shape every dictionary must satisfy (function signatures included). */

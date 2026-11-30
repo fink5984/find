@@ -33,15 +33,39 @@ export const routes = {
   hall: (l: Locale) => `/${l}/hall`,
 };
 
-/** House workspace URLs. */
+/** Personal account (public site, Phase 04.6). */
+export const accountRoutes = {
+  overview: (l: Locale) => `/${l}/account`,
+  profile: (l: Locale) => `/${l}/account/profile`,
+  favorites: (l: Locale) => `/${l}/account/favorites`,
+  notifications: (l: Locale) => `/${l}/account/notifications`,
+  bids: (l: Locale) => `/${l}/account/bids`,
+  wins: (l: Locale) => `/${l}/account/wins`,
+  registrations: (l: Locale) => `/${l}/account/registrations`,
+  following: (l: Locale) => `/${l}/account/following`,
+  searches: (l: Locale) => `/${l}/account/searches`,
+  settings: (l: Locale) => `/${l}/account/settings`,
+};
+
+/**
+ * Management system URLs (Phase 04.6). Same-origin paths under `/{locale}/management`; on a
+ * dedicated management host the proxy maps these unchanged (see lib/urls.ts).
+ */
+const M = "management";
+export const mgmt = {
+  root: (l: Locale) => `/${l}/${M}`,
+  platform: (l: Locale, section?: string) => `/${l}/${M}/platform${section ? `/${section}` : ""}`,
+};
+
+/** House workspace URLs (inside the management system). */
 export const ws = {
-  root: (l: Locale) => `/${l}/manage`,
-  house: (l: Locale, h: string) => `/${l}/manage/${seg(h)}`,
-  section: (l: Locale, h: string, section: "auctions" | "catalogs" | "bidders" | "team" | "settings" | "activity" | "live" | "results" | "reports") => `/${l}/manage/${seg(h)}/${section}`,
-  newAuction: (l: Locale, h: string) => `/${l}/manage/${seg(h)}/auctions/new`,
-  auction: (l: Locale, h: string, a: string, tab?: "catalog" | "import" | "media" | "publish" | "preview" | "live" | "bidding") => `/${l}/manage/${seg(h)}/auctions/${seg(a)}${tab ? `/${tab}` : ""}`,
+  root: (l: Locale) => `/${l}/${M}`,
+  house: (l: Locale, h: string) => `/${l}/${M}/houses/${seg(h)}`,
+  section: (l: Locale, h: string, section: "auctions" | "catalogs" | "bidders" | "team" | "settings" | "activity" | "live" | "results" | "reports" | "inquiries") => `/${l}/${M}/houses/${seg(h)}/${section}`,
+  newAuction: (l: Locale, h: string) => `/${l}/${M}/houses/${seg(h)}/auctions/new`,
+  auction: (l: Locale, h: string, a: string, tab?: "catalog" | "import" | "media" | "publish" | "preview" | "live" | "bidding") => `/${l}/${M}/houses/${seg(h)}/auctions/${seg(a)}${tab ? `/${tab}` : ""}`,
   /** Package 04 live studio screens of one auction. */
-  live: (l: Locale, h: string, a: string, screen?: "studio" | "auctioneer" | "broadcast" | "room") => `/${l}/manage/${seg(h)}/auctions/${seg(a)}/live${screen ? `/${screen}` : ""}`,
+  live: (l: Locale, h: string, a: string, screen?: "studio" | "auctioneer" | "broadcast" | "room") => `/${l}/${M}/houses/${seg(h)}/auctions/${seg(a)}/live${screen ? `/${screen}` : ""}`,
 };
 
 /** Same-origin API paths used from the browser. */

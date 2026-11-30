@@ -287,7 +287,7 @@ export function settingTypeIssue(def: SettingDefinition, value: unknown): string
       if (value !== value.trim()) return "UNTRIMMED";
       if (value.length < (t.minLength ?? (t.nullable ? 1 : 0))) return "TOO_SHORT";
       if (value.length > t.maxLength) return "TOO_LONG";
-      if (t.format !== "multiline" && /[\u0000-\u001f]/.test(value)) return "CONTROL_CHARACTERS";
+      if (t.format !== "multiline" && hasControlCharacters(value)) return "CONTROL_CHARACTERS";
       if (t.format === "email" && !EMAIL.test(value)) return "INVALID_EMAIL";
       if (t.format === "phone" && !PHONE.test(value)) return "INVALID_PHONE";
       if (t.format === "urlOrPath" && !URL_OR_PATH.test(value)) return "INVALID_URL";
@@ -447,4 +447,10 @@ export interface PublicSiteConfigDto {
   registrationOpen: boolean;
   termsUrl: string | null;
   privacyUrl: string | null;
+}
+
+/** True when the string contains C0 control characters (U+0000–U+001F). */
+function hasControlCharacters(value: string): boolean {
+  for (let i = 0; i < value.length; i++) if (value.charCodeAt(i) < 0x20) return true;
+  return false;
 }

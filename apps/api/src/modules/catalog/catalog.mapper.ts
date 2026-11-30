@@ -2,7 +2,9 @@ import { Injectable } from "@nestjs/common";
 import {
   minorToString,
   type AuctionDetailDto,
+  type AuctionPhase,
   type AuctionRefDto,
+  type LotResultDto,
   type AuctionSummaryDto,
   type CategoryRefDto,
   type ImageDto,
@@ -37,6 +39,7 @@ const auctionRefSelect = {
   startsAt: true,
   timezone: true,
   currency: true,
+  isExternalHistorical: true,
 } as const satisfies Prisma.AuctionSelect;
 
 export const lotSummarySelect = {
@@ -47,10 +50,14 @@ export const lotSummarySelect = {
   estimateLowMinor: true,
   estimateHighMinor: true,
   soldPriceMinor: true,
+  soldPriceBasis: true,
+  resultStatus: true,
   house: { select: houseRefSelect },
   auction: { select: auctionRefSelect },
   category: { select: categoryRefSelect },
   images: { orderBy: { position: "asc" }, take: 1, select: imageSelect },
+  // Public engine state only (current accepted price, count, outcome) — never leader / reserve.
+  biddingState: { select: { currentPriceMinor: true, bidCount: true, outcome: true } },
 } as const satisfies Prisma.LotSelect;
 
 export const lotDetailSelect = {
@@ -78,6 +85,8 @@ export const auctionSummarySelect = {
   timezone: true,
   currency: true,
   location: true,
+  registrationRequired: true,
+  registrationClosesAt: true,
   house: { select: houseLogoSelect },
   _count: { select: { lots: { where: { publicationStatus: "PUBLISHED" } } } },
   lots: {
@@ -140,6 +149,83 @@ export function publicStatus(publicationStatus: string, runState: string): Publi
   }
 }
 
+/**
+ * Phase 04.6 display phase, from the authoritative publication / engine state only. A sale whose
+ * scheduled time has passed but whose engine has not started stays UPCOMING (never "ended" by date).
+ */
+export function auctionPhase(a: { runState: string; isExternalHistorical: boolean }): AuctionPhase {
+  if (a.isExternalHistorical) return "HISTORICAL";
+  switch (a.runState) {
+    case "PRE_BIDDING":
+      return "PRE_BIDDING";
+    case "OPEN":
+      return "LIVE";
+    case "PAUSED":
+      return "PAUSED";
+    case "CLOSED":
+      return "ENDED";
+    case "CANCELLED":
+      return "CANCELLED";
+    default:
+      return "UPCOMING";
+  }
+}
+
+const ACTIVE_PHASES: ReadonlySet<AuctionPhase> = new Set(["PRE_BIDDING", "LIVE", "PAUSED"]);
+const TERMINAL_LOT: ReadonlySet<string> = new Set(["SOLD", "UNSOLD", "WITHDRAWN", "CANCELLED"]);
+
+/** Whether the phase accepts bids or advance bids (engine-backed sales only). */
+export function isBiddingPhase(phase: AuctionPhase): boolean {
+  return ACTIVE_PHASES.has(phase);
+}
+
+/**
+ * Authoritative public result of a lot. Never infers "unsold" from a missing price, never shows
+ * the opening price as a result and never invents a price.
+ */
+export function lotResult(row: {
+  status: string;
+  resultStatus: string | null;
+  soldPriceMinor: bigint | null;
+  soldPriceBasis: string | null;
+  auction: { currency: string; runState: string; isExternalHistorical: boolean };
+  biddingState: { currentPriceMinor: bigint | null; outcome: string | null } | null;
+}): LotResultDto | null {
+  const currency = row.auction.currency;
+  const phase = auctionPhase(row.auction);
+  if (row.auction.isExternalHistorical) {
+    const rs = row.resultStatus ?? (TERMINAL_LOT.has(row.status) ? row.status : null);
+    switch (rs) {
+      case "SOLD": {
+        const price = row.soldPriceMinor !== null ? money(row.soldPriceMinor, currency) : null;
+        const basis = price ? ((row.soldPriceBasis as LotResultDto["priceBasis"]) ?? "UNSPECIFIED") : null;
+        return { state: "SOLD", price, priceBasis: basis };
+      }
+      case "UNSOLD":
+        return { state: "UNSOLD", price: null, priceBasis: null };
+      case "WITHDRAWN":
+      case "CANCELLED":
+        return { state: "WITHDRAWN", price: null, priceBasis: null };
+      default:
+        return { state: "UNKNOWN", price: null, priceBasis: null };
+    }
+  }
+  switch (row.status) {
+    case "SOLD": {
+      const hammer = row.soldPriceMinor ?? (row.biddingState?.outcome === "SOLD" ? row.biddingState.currentPriceMinor : null);
+      return { state: "SOLD", price: hammer !== null ? money(hammer, currency) : null, priceBasis: hammer !== null ? "HAMMER" : null };
+    }
+    case "UNSOLD":
+      return { state: "UNSOLD", price: null, priceBasis: null };
+    case "WITHDRAWN":
+    case "CANCELLED":
+      return { state: "WITHDRAWN", price: null, priceBasis: null };
+    default:
+      // The sale is over but this lot has no recorded outcome.
+      return phase === "ENDED" ? { state: "UNKNOWN", price: null, priceBasis: null } : null;
+  }
+}
+
 @Injectable()
 export class CatalogMapper {
   constructor(private readonly media: MediaUrlService) {}
@@ -162,12 +248,16 @@ export class CatalogMapper {
       format: row.format,
       startsAt: row.startsAt.toISOString(),
       timezone: row.timezone,
+      phase: auctionPhase(row),
     };
   }
 
   lotSummary(row: LotSummaryRow): LotSummaryDto {
     const currency = row.auction.currency;
     const primary = row.images[0];
+    const result = lotResult(row);
+    const phase = auctionPhase(row.auction);
+    const live = isBiddingPhase(phase) && !TERMINAL_LOT.has(row.status) && row.biddingState !== null;
     return {
       lotNumber: row.lotNumber,
       title: row.title,
@@ -178,8 +268,11 @@ export class CatalogMapper {
       startingPrice: money(row.startingPriceMinor, currency),
       estimateLow: row.estimateLowMinor === null ? null : money(row.estimateLowMinor, currency),
       estimateHigh: row.estimateHighMinor === null ? null : money(row.estimateHighMinor, currency),
-      soldPrice: row.status === "SOLD" && row.soldPriceMinor !== null ? money(row.soldPriceMinor, currency) : null,
+      soldPrice: result?.state === "SOLD" ? result.price : null,
       primaryImage: primary ? this.media.toDto(primary, row.title) : null,
+      result,
+      currentBid: live && row.biddingState?.currentPriceMinor != null ? money(row.biddingState.currentPriceMinor, currency) : null,
+      bidCount: live ? (row.biddingState?.bidCount ?? 0) : null,
     };
   }
 
@@ -213,6 +306,9 @@ export class CatalogMapper {
       currency: row.currency,
       location: row.location,
       lotCount: row._count.lots,
+      phase: auctionPhase(row),
+      isHistorical: row.isExternalHistorical,
+      registrationOpen: !row.isExternalHistorical && ["UPCOMING", "PRE_BIDDING", "LIVE", "PAUSED"].includes(auctionPhase(row)) && (row.registrationClosesAt === null || row.registrationClosesAt.getTime() > Date.now()),
       // Imported historical auctions never borrow lot 1's photo as the auction image.
       coverImage: ownCover ?? (!row.isExternalHistorical && cover && coverImage ? this.media.toDto(coverImage, cover.title) : null),
     };

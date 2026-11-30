@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import type {
   AuctionDetailDto,
   AuctionListQuery,
+  AuctionLotsQuery,
   AuctionSummaryDto,
   CategoryDto,
   HouseDetailDto,
@@ -15,7 +16,6 @@ import type {
   LotBiddingSnapshotDto,
   LotDetailDto,
   LotSearchQuery,
-  LotSort,
   LotSummaryDto,
   PageDto,
   LiveAuctionListItemDto,
@@ -104,7 +104,7 @@ export const api = {
   house: (slug: string) => requestOrNotFound<HouseDetailDto>(`/houses/${seg(slug)}`),
   auctions: (q: AuctionListQuery) => request<PageDto<AuctionSummaryDto>>("/auctions", { ...q }),
   auction: (house: string, auction: string) => requestOrNotFound<AuctionDetailDto>(`/houses/${seg(house)}/auctions/${seg(auction)}`),
-  auctionLots: (house: string, auction: string, q: { page?: number; pageSize?: number; sort?: LotSort }) =>
+  auctionLots: (house: string, auction: string, q: AuctionLotsQuery) =>
     requestOrNotFound<PageDto<LotSummaryDto>>(`/houses/${seg(house)}/auctions/${seg(auction)}/lots`, { ...q }),
   lots: (q: LotSearchQuery) => request<PageDto<LotSummaryDto>>("/lots", { ...q }),
   lot: (house: string, auction: string, lotNumber: string) =>

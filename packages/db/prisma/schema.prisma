@@ -231,6 +231,15 @@ model User {
   livePaddles          LivePaddle[]
   livePhoneAssignments LivePhoneAssignment[]
 
+  favoriteLots       FavoriteLot[]
+  houseFollows       HouseFollow[]
+  auctionReminders   AuctionReminder[]
+  savedSearches      SavedSearch[]
+  notifications      Notification[]
+  notificationPrefs  NotificationPreference?
+  lotInquiries       LotInquiry[]       @relation("InquiryAsker")
+  answeredInquiries  LotInquiry[]       @relation("InquiryAnswerer")
+
   @@map("app_user")
 }
 
@@ -385,6 +394,10 @@ model AuctionHouse {
   settingChanges SettingChange[]
   commissions    CommissionAgreement[]
   featuredItems  FeaturedItem[]
+
+  followers     HouseFollow[]
+  notifications Notification[]
+  inquiries     LotInquiry[]
 
   @@unique([sourceProvider, sourceHouseId])
   @@index([publicationStatus, name])
@@ -553,6 +566,9 @@ model Auction {
   liveSession   LiveSession?   @relation("LiveSessionAuction")
   featuredItems FeaturedItem[]
 
+  reminders     AuctionReminder[]
+  notifications Notification[]
+
   @@unique([houseId, slug])
   @@unique([houseId, auctionNumber])
   /// Target of composite FKs from lot, catalog_import, bidder_registration.
@@ -639,6 +655,10 @@ model Lot {
   liveQueueEntries     LiveQueueEntry[]
   liveCurrentOf        LiveSession[]         @relation("LiveSessionCurrentLot")
   livePhoneAssignments LivePhoneAssignment[]
+
+  favorites     FavoriteLot[]
+  notifications Notification[]
+  inquiries     LotInquiry[]
 
   @@unique([auctionId, lotNumber])
   @@unique([auctionId, sortOrder])
@@ -1870,6 +1890,8 @@ model BroadcastSession {
   grants     BroadcastAccessGrant[]
   recordings BroadcastRecording[]
 
+  usageSamples BroadcastUsageSample[]
+
   @@unique([id, houseId])
   @@index([sessionId])
   @@map("broadcast_session")
@@ -1949,4 +1971,168 @@ model LiveSessionEvent {
 
   @@unique([sessionId, sequence])
   @@map("live_session_event")
+}
+
+/* ================================================================== */
+/* Phase 04.6 — buyer account, notifications, inquiries, usage         */
+/* ================================================================== */
+
+/// A buyer's favourite lot (synchronised across devices). One row per (user, lot).
+model FavoriteLot {
+  userId    String   @map("user_id") @db.Uuid
+  lotId     String   @map("lot_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lot  Lot  @relation(fields: [lotId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lotId])
+  @@index([lotId])
+  @@index([userId, createdAt])
+  @@map("favorite_lot")
+}
+
+/// A buyer follows an auction house (optionally notified of newly published sales).
+model HouseFollow {
+  userId            String   @map("user_id") @db.Uuid
+  houseId           String   @map("house_id") @db.Uuid
+  notifyNewAuctions Boolean  @default(true) @map("notify_new_auctions")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  house AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, houseId])
+  @@index([houseId])
+  @@map("house_follow")
+}
+
+/// "Remind me" for an upcoming sale; the reminder job notifies once (notified_at).
+model AuctionReminder {
+  userId     String    @map("user_id") @db.Uuid
+  auctionId  String    @map("auction_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  notifiedAt DateTime? @map("notified_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, auctionId])
+  @@index([auctionId])
+  @@map("auction_reminder")
+}
+
+/// A saved lot search: structured, validated criteria (JSON), never executable text.
+model SavedSearch {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  name          String    @db.VarChar(120)
+  criteria      Json
+  alertsEnabled Boolean   @default(true) @map("alerts_enabled")
+  /// Lots published after this instant are "new" for the next alert run.
+  lastCheckedAt DateTime? @map("last_checked_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([alertsEnabled, lastCheckedAt])
+  @@map("saved_search")
+}
+
+/**
+ * In-app notification (also the email delivery queue). Created only from real system events;
+ * (user_id, dedupe_key) is unique, so replays and concurrent workers never duplicate one.
+ * email_status: NONE (not requested) | PENDING | SENT | FAILED | SKIPPED.
+ */
+model Notification {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  type           String    @db.VarChar(40)
+  data           Json      @default("{}")
+  houseId        String?   @map("house_id") @db.Uuid
+  auctionId      String?   @map("auction_id") @db.Uuid
+  lotId          String?   @map("lot_id") @db.Uuid
+  dedupeKey      String    @map("dedupe_key") @db.VarChar(200)
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  emailStatus    String    @default("NONE") @map("email_status") @db.VarChar(10)
+  emailAttempts  Int       @default(0) @map("email_attempts") @db.SmallInt
+  emailNextAt    DateTime? @map("email_next_at") @db.Timestamptz(3)
+  emailError     String?   @map("email_error") @db.VarChar(300)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  house   AuctionHouse? @relation(fields: [houseId], references: [id], onDelete: SetNull)
+  auction Auction?      @relation(fields: [auctionId], references: [id], onDelete: SetNull)
+  lot     Lot?          @relation(fields: [lotId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([emailStatus, emailNextAt])
+  @@map("notification")
+}
+
+/// Per-user notification choices (per type: in-app / email), live-room sounds, marketing consent.
+model NotificationPreference {
+  userId     String   @id @map("user_id") @db.Uuid
+  types      Json     @default("{}")
+  liveSounds Boolean  @default(true) @map("live_sounds")
+  marketing  Boolean  @default(false)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preference")
+}
+
+/// Durable position of a notification projector over an append-only source table.
+model NotificationCursor {
+  name      String   @id @db.VarChar(40)
+  lastAt    DateTime @map("last_at") @db.Timestamptz(3)
+  lastId    String?  @map("last_id") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("notification_cursor")
+}
+
+/// A buyer's question about a lot, answered by the house (rate-limited; asker email shown to staff only).
+model LotInquiry {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  houseId      String    @map("house_id") @db.Uuid
+  lotId        String    @map("lot_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  message      String    @db.VarChar(2000)
+  status       String    @default("NEW") @db.VarChar(10)
+  reply        String?   @db.VarChar(4000)
+  answeredById String?   @map("answered_by_id") @db.Uuid
+  answeredAt   DateTime? @map("answered_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  house      AuctionHouse @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  lot        Lot          @relation(fields: [lotId, houseId], references: [id, houseId], onDelete: Cascade)
+  asker      User         @relation("InquiryAsker", fields: [userId], references: [id], onDelete: Cascade)
+  answeredBy User?        @relation("InquiryAnswerer", fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@index([houseId, status, createdAt])
+  @@index([userId, createdAt])
+  @@map("lot_inquiry")
+}
+
+/// Measured broadcast usage (provider room state sampled by a job). Basis for per-house video usage.
+model BroadcastUsageSample {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  broadcastId        String   @map("broadcast_id") @db.Uuid
+  houseId            String   @map("house_id") @db.Uuid
+  sampledAt          DateTime @default(now()) @map("sampled_at") @db.Timestamptz(3)
+  /// Seconds since the previous sample of the same broadcast (0 for the first one).
+  intervalSeconds    Int      @map("interval_seconds")
+  viewerCount        Int      @map("viewer_count")
+  publisherConnected Boolean  @map("publisher_connected")
+
+  broadcast BroadcastSession @relation(fields: [broadcastId, houseId], references: [id, houseId], onDelete: Cascade)
+
+  @@index([broadcastId, sampledAt])
+  @@index([houseId, sampledAt])
+  @@map("broadcast_usage_sample")
 }

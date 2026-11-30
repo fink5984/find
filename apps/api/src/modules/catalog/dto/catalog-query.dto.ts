@@ -3,6 +3,7 @@ import {
   AUCTION_SORTS,
   AUCTION_WHEN,
   HOUSE_SORTS,
+  LOT_RESULT_FILTERS,
   LOT_SORTS,
   SEARCH,
   SLUG_MAX_LENGTH,
@@ -10,7 +11,9 @@ import {
   type AuctionListQuery,
   type AuctionSort,
   type AuctionWhen,
+  type AuctionLotsQuery,
   type HouseSort,
+  type LotResultFilter,
   type LotSearchQuery,
   type LotSort,
 } from "@find/contracts";
@@ -47,7 +50,43 @@ export class AuctionListQueryDto extends PageQueryDto implements AuctionListQuer
   sort: AuctionSort = AUCTION_SORTS[0];
 }
 
-export class AuctionLotsQueryDto extends PageQueryDto {
+/** Decimal amount in major units, e.g. "1500" or "1,500.50" (exactly parsed later). */
+const AMOUNT_TEXT = /^[0-9][0-9,]{0,17}(\.[0-9]{1,4})?$/;
+
+export class AuctionLotsQueryDto extends PageQueryDto implements AuctionLotsQuery {
+  @ApiPropertyOptional({ description: "Free text (title, description) or exact lot number within this auction", maxLength: SEARCH.maxQueryLength })
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsString()
+  @MaxLength(SEARCH.maxQueryLength)
+  q?: string;
+
+  @ApiPropertyOptional({ description: "Category slug" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SLUG_MAX_LENGTH)
+  @Matches(SLUG_PATTERN, { message: "category must be a slug" })
+  category?: string;
+
+  @ApiPropertyOptional({ enum: LOT_RESULT_FILTERS, description: "Finished sales: sold / unsold / withdrawn" })
+  @IsOptional()
+  @IsIn(LOT_RESULT_FILTERS)
+  result?: LotResultFilter;
+
+  @ApiPropertyOptional({ description: "Minimum price (major units, auction currency). Opening price for open sales; final price for finished ones." })
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsString()
+  @Matches(AMOUNT_TEXT, { message: "minPrice must be a decimal amount" })
+  minPrice?: string;
+
+  @ApiPropertyOptional({ description: "Maximum price (major units, auction currency)." })
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsString()
+  @Matches(AMOUNT_TEXT, { message: "maxPrice must be a decimal amount" })
+  maxPrice?: string;
+
   @ApiPropertyOptional({ enum: LOT_SORTS, default: LOT_SORTS[0] })
   @IsOptional()
   @IsIn(LOT_SORTS)

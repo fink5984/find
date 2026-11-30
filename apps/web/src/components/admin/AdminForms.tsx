@@ -35,7 +35,7 @@ export function CreateHouseForm({ locale }: { locale: Locale }) {
     void run(
       () => api.post<AdminHouseDto>("/api/v1/admin/houses", { slug: text("slug"), name: text("name"), timezone: text("timezone"), countryCode: text("countryCode").toUpperCase() || null, city: text("city") || null, defaultCurrency: text("defaultCurrency") }),
       t.account.saved,
-      (r) => router.push(`/${locale}/admin/houses/${(r as AdminHouseDto).slug}`),
+      (r) => router.push(`/${locale}/management/platform/houses/${(r as AdminHouseDto).slug}`),
     );
   };
   return (

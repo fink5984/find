@@ -78,15 +78,28 @@ export interface LotCardProps {
   /** Right side of the kicker line, e.g. auction date. */
   kickerEnd?: ReactNode;
   badge?: ReactNode;
-  priceLabel: ReactNode;
-  price: ReactNode;
+  priceLabel?: ReactNode;
+  price?: ReactNode;
   priceNote?: ReactNode;
+  /**
+   * Phase 04.6: the whole price/result area (e.g. a prominent "Sold — hammer price" block). When
+   * given it replaces priceLabel/price/priceNote.
+   */
+  outcome?: ReactNode;
+  /** Phase 04.6: a control layered above the card link (e.g. the favourite toggle). */
+  favorite?: ReactNode;
+  /** Prominent lot number shown on the image corner. */
+  lotNumber?: ReactNode;
   emptyImageLabel: string;
   linkAs?: LinkAs;
   headingLevel?: "h2" | "h3";
 }
 
-/** Whole card is clickable through the title link (single tab stop, no nested interactives). */
+/**
+ * Whole card is clickable through the title link (single tab stop); the favourite toggle sits
+ * above the link layer, so there is no nested interactive element. Images keep their own aspect
+ * ratio inside the frame (never cropped: documents, books and artworks stay whole).
+ */
 export function LotCard({
   href,
   title,
@@ -97,6 +110,9 @@ export function LotCard({
   priceLabel,
   price,
   priceNote,
+  outcome,
+  favorite,
+  lotNumber,
   emptyImageLabel,
   linkAs: LinkEl = "a",
   headingLevel: H = "h3",
@@ -104,9 +120,11 @@ export function LotCard({
   return (
     <article className="f-lotcard">
       <div className="f-lotcard__media">
-        <Art image={image} emptyLabel={emptyImageLabel} alt="" sizes="(max-width: 600px) 50vw, 33vw" />
+        <Art image={image} emptyLabel={emptyImageLabel} alt="" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" />
+        {lotNumber ? <span className="f-lotcard__number">{lotNumber}</span> : null}
       </div>
       {badge ? <div className="f-lotcard__badge">{badge}</div> : null}
+      {favorite ? <div className="f-lotcard__fav">{favorite}</div> : null}
       <div className="f-lotcard__meta">
         <div className="f-lotcard__kicker">
           <span>{kicker}</span>
@@ -115,15 +133,47 @@ export function LotCard({
         <H className="f-lotcard__title">
           <LinkEl href={href}>{title}</LinkEl>
         </H>
-        <div className="f-price-line">
-          <div>
-            <small className="f-price__label">{priceLabel}</small>
-            <strong className="f-price__amount">{price}</strong>
-            {priceNote ? <small className="f-price__note">{priceNote}</small> : null}
+        {outcome ?? (
+          <div className="f-price-line">
+            <div>
+              <small className="f-price__label">{priceLabel}</small>
+              <strong className="f-price__amount">{price}</strong>
+              {priceNote ? <small className="f-price__note">{priceNote}</small> : null}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </article>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sale result (Phase 04.6)                                            */
+/* ------------------------------------------------------------------ */
+
+export type ResultTone = "sold" | "unsold" | "withdrawn" | "unknown";
+
+const RESULT_ICON: Record<ResultTone, "check" | "close" | "ban" | "help"> = { sold: "check", unsold: "close", withdrawn: "ban", unknown: "help" };
+
+/**
+ * Prominent, unambiguous sale result: text + icon + colour (never colour alone). `amount` is the
+ * headline price (e.g. hammer); `secondary` is muted historical context (opening price, estimate).
+ */
+export function SaleResult({ tone, label, amountLabel, amount, secondary, size = "md" }: { tone: ResultTone; label: ReactNode; amountLabel?: ReactNode; amount?: ReactNode; secondary?: ReactNode; size?: "md" | "lg" }) {
+  return (
+    <div className={cx("f-result", `f-result--${tone}`, size === "lg" && "f-result--lg")} data-result={tone}>
+      <div className="f-result__status">
+        <Icon name={RESULT_ICON[tone]} size={size === "lg" ? 20 : 16} />
+        <strong>{label}</strong>
+      </div>
+      {amount ? (
+        <div className="f-result__price">
+          {amountLabel ? <small>{amountLabel}</small> : null}
+          <strong>{amount}</strong>
+        </div>
+      ) : null}
+      {secondary ? <div className="f-result__secondary">{secondary}</div> : null}
+    </div>
   );
 }
 

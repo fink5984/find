@@ -71,7 +71,7 @@ export class ParticipationService {
   private async publicAuction(houseSlug: string, auctionSlug: string) {
     const a = await this.prisma.client.auction.findFirst({
       where: { AND: [publicAuctionWhere, { slug: auctionSlug, house: { slug: houseSlug } }] },
-      select: { id: true, houseId: true, title: true, runState: true, registrationRequired: true, registrationClosesAt: true, currency: true },
+      select: { id: true, houseId: true, title: true, runState: true, isExternalHistorical: true, registrationRequired: true, registrationClosesAt: true, currency: true },
     });
     if (!a) throw notFound("Auction");
     return a;
@@ -81,7 +81,8 @@ export class ParticipationService {
     if (!actor.emailVerified) throw forbidden("EMAIL_NOT_VERIFIED");
     const a = await this.publicAuction(houseSlug, auctionSlug);
     if (!a.registrationRequired) throw conflict("REGISTRATION_NOT_REQUIRED");
-    if (a.runState === "CLOSED") throw conflict("AUCTION_CLOSED");
+    // Phase 04.6: finished, cancelled and imported historical sales never accept registrations.
+    if (a.runState === "CLOSED" || a.runState === "CANCELLED" || a.isExternalHistorical) throw conflict("AUCTION_CLOSED");
     if (a.registrationClosesAt && a.registrationClosesAt < new Date()) throw conflict("REGISTRATION_CLOSED");
 
     const existing = await this.prisma.client.bidderRegistration.findUnique({ where: { auctionId_userId: { auctionId: a.id, userId: actor.userId } }, select: { id: true, status: true } });

@@ -5,6 +5,7 @@
  */
 import type { AuctionFormat, CategoryRefDto, ImageDto, LotStatus, MoneyDto } from "./index.js";
 import type { HouseRole, Permission } from "./permissions.js";
+import type { PlatformPermission } from "./settings.js";
 
 export const AUCTION_PUBLICATION_STATUSES = ["DRAFT", "SCHEDULED", "PUBLISHED", "CANCELLED", "ARCHIVED"] as const;
 export type AuctionPublicationStatus = (typeof AUCTION_PUBLICATION_STATUSES)[number];
@@ -57,7 +58,7 @@ export interface MeDto {
   emailVerified: boolean;
   platformRole: "USER" | "SUPER_ADMIN";
   /** Phase 04.5: platform administration permissions (empty for ordinary users). */
-  platformPermissions: import("./settings.js").PlatformPermission[];
+  platformPermissions: PlatformPermission[];
   preferredLocale: string | null;
   createdAt: string;
   memberships: MembershipSummaryDto[];

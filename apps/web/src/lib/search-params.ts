@@ -1,6 +1,7 @@
 import {
   AUCTION_SORTS,
   AUCTION_WHEN,
+  LOT_RESULT_FILTERS,
   LOT_SORTS,
   PAGINATION,
   SEARCH,
@@ -8,6 +9,7 @@ import {
   SLUG_PATTERN,
   type AuctionSort,
   type AuctionWhen,
+  type LotResultFilter,
   type LotSort,
 } from "@find/contracts";
 
@@ -94,6 +96,37 @@ export function parseAuctionList(sp: RawSearchParams): AuctionListState {
   };
 }
 
-export function parseCatalog(sp: RawSearchParams): { sort: LotSort; page: number } {
-  return { sort: oneOf(first(sp, "sort"), LOT_SORTS, "catalog"), page: parsePage(first(sp, "page")) };
+/** Phase 04.6 auction catalogue state: search within the sale, category, result, price range. */
+export interface CatalogState {
+  sort: LotSort;
+  page: number;
+  q?: string;
+  category?: string;
+  result?: LotResultFilter;
+  minPrice?: string;
+  maxPrice?: string;
+}
+
+const AMOUNT = /^[0-9][0-9,]{0,17}(\.[0-9]{1,4})?$/;
+
+export function parseCatalog(sp: RawSearchParams): CatalogState {
+  const q = first(sp, "q")?.trim().slice(0, SEARCH.maxQueryLength);
+  const result = first(sp, "result");
+  const min = first(sp, "minPrice")?.trim();
+  const max = first(sp, "maxPrice")?.trim();
+  return {
+    sort: oneOf(first(sp, "sort"), LOT_SORTS, "catalog"),
+    page: parsePage(first(sp, "page")),
+    q: q || undefined,
+    category: slug(first(sp, "category")),
+    result: (LOT_RESULT_FILTERS as readonly string[]).includes(result ?? "") ? (result as LotResultFilter) : undefined,
+    minPrice: min && AMOUNT.test(min) ? min : undefined,
+    maxPrice: max && AMOUNT.test(max) ? max : undefined,
+  };
+}
+
+/** Query object of a catalogue state (for links that keep the current filters). */
+export function catalogQuery(s: CatalogState, overrides: Partial<CatalogState> = {}): Record<string, string | number | undefined> {
+  const m = { ...s, ...overrides };
+  return { q: m.q, category: m.category, result: m.result, minPrice: m.minPrice, maxPrice: m.maxPrice, sort: m.sort, page: m.page };
 }

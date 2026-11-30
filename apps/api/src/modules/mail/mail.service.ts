@@ -4,7 +4,7 @@ import { JsonLogger } from "../../common/logger.js";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config.js";
 import { PrismaService } from "../../database/prisma.service.js";
 
-export type MailTemplate = "verify_email" | "reset_password" | "invitation" | "registration_update" | "staff_registration_received" | "admin_test";
+export type MailTemplate = "verify_email" | "reset_password" | "invitation" | "registration_update" | "staff_registration_received" | "admin_test" | "notification" | "inquiry_received";
 
 /** Registry of transactional templates (shown read-only to administrators). */
 export const MAIL_TEMPLATES: readonly { id: MailTemplate; audience: "account" | "staff" | "bidder" | "platform"; trigger: string; houseControlled: boolean }[] = [
@@ -14,6 +14,8 @@ export const MAIL_TEMPLATES: readonly { id: MailTemplate; audience: "account" | 
   { id: "registration_update", audience: "bidder", trigger: "Bidder registration decision (approve / decline / information requested / suspend / revoke)", houseControlled: true },
   { id: "staff_registration_received", audience: "staff", trigger: "A buyer requested to register for an auction", houseControlled: true },
   { id: "admin_test", audience: "platform", trigger: "Email connection test run by a platform administrator", houseControlled: false },
+  { id: "notification", audience: "bidder", trigger: "Buyer notification by email (outbid, won, auction starting, saved-search match, …) according to the buyer's preferences", houseControlled: false },
+  { id: "inquiry_received", audience: "staff", trigger: "A buyer asked a question about a lot", houseControlled: true },
 ];
 
 export interface MailMessage {

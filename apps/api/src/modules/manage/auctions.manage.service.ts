@@ -290,6 +290,11 @@ export class ManageAuctionsService {
     };
     try {
       const row = await this.prisma.client.auction.update({ where: { id: current.id }, data, select: { slug: true } });
+      // Phase 04.6: a published sale moved to a later start is a real "postponed" event for its
+      // followers (projected into notifications from the audit trail).
+      if (current.publicationStatus === "PUBLISHED" && startsAt.getTime() > current.startsAt.getTime()) {
+        await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: "auction.rescheduled", targetType: "auction", targetId: current.id, requestId, metadata: { from: current.startsAt.toISOString(), to: startsAt.toISOString() } });
+      }
       await this.audit.record({
         actorUserId: actor.userId,
         houseId: house.id,

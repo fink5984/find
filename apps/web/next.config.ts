@@ -20,8 +20,15 @@ const config: NextConfig = {
   transpilePackages: ["@find/ui"],
   turbopack: { root: path.resolve(process.cwd(), "../..") },
   async redirects() {
-    // Hebrew is the default locale.
-    return [{ source: "/", destination: "/he", permanent: false }];
+    return [
+      // Hebrew is the default locale.
+      { source: "/", destination: "/he", permanent: false },
+      // Phase 04.6: management moved out of the public site into /{locale}/management.
+      { source: "/:locale(he|en)/admin", destination: "/:locale/management/platform", permanent: false },
+      { source: "/:locale(he|en)/admin/:path*", destination: "/:locale/management/platform/:path*", permanent: false },
+      { source: "/:locale(he|en)/manage", destination: "/:locale/management", permanent: false },
+      { source: "/:locale(he|en)/manage/:path+", destination: "/:locale/management/houses/:path+", permanent: false },
+    ];
   },
   async headers() {
     return [

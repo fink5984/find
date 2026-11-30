@@ -18,6 +18,7 @@ export * from "./bidding.js";
 export * from "./live.js";
 export * from "./settings.js";
 export * from "./admin.js";
+export * from "./account.js";
 
 import type { BiddingErrorCode } from "./bidding.js";
 
@@ -153,7 +154,19 @@ export interface AuctionSummaryDto {
   location: string | null;
   lotCount: number;
   coverImage: ImageDto | null;
+  /**
+   * Phase 04.6: display phase computed by the API from the authoritative publication and engine
+   * states (never from the date alone). Optional for compatibility with older API versions.
+   */
+  phase?: AuctionPhase;
+  /** Imported historical sale (not conducted on FIND; never biddable). */
+  isHistorical?: boolean;
+  /** Whether bidder registration is currently accepted for this sale. */
+  registrationOpen?: boolean;
 }
+
+export const AUCTION_PHASES = ["UPCOMING", "PRE_BIDDING", "LIVE", "PAUSED", "ENDED", "CANCELLED", "HISTORICAL"] as const;
+export type AuctionPhase = (typeof AUCTION_PHASES)[number];
 
 export interface AuctionDetailDto extends AuctionSummaryDto {
   description: string | null;
@@ -183,6 +196,8 @@ export interface AuctionRefDto {
   format: AuctionFormat;
   startsAt: string;
   timezone: string;
+  /** Phase 04.6 display phase (see AuctionSummaryDto.phase). */
+  phase?: AuctionPhase;
 }
 
 export interface CategoryRefDto {
@@ -205,6 +220,25 @@ export interface LotSummaryDto {
   /** Price the source published for a sold historical lot. Null when unsold or not published. */
   soldPrice?: MoneyDto | null;
   primaryImage: ImageDto | null;
+  /**
+   * Phase 04.6: authoritative result once the lot is decided (or the sale ended), else null.
+   * `price` is the hammer price unless `priceBasis` says otherwise; null when not published.
+   */
+  result?: LotResultDto | null;
+  /** Current accepted price while the sale accepts bids (engine state), else null. */
+  currentBid?: MoneyDto | null;
+  /** Accepted bid count while bidding is active (public information), else null. */
+  bidCount?: number | null;
+}
+
+export const LOT_RESULT_STATES = ["SOLD", "UNSOLD", "WITHDRAWN", "UNKNOWN"] as const;
+export type LotResultState = (typeof LOT_RESULT_STATES)[number];
+
+export interface LotResultDto {
+  state: LotResultState;
+  price: MoneyDto | null;
+  /** HAMMER unless the source says the price includes the buyer's premium. */
+  priceBasis: "HAMMER" | "HAMMER_PLUS_PREMIUM" | "UNSPECIFIED" | null;
 }
 
 export interface LotDetailDto extends LotSummaryDto {

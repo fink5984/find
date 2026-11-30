@@ -1,6 +1,7 @@
 import { enAdmin } from "./en-admin";
 import { enLive } from "./en-live";
 import { enApp } from "./en-app";
+import { enMe } from "./en-me";
 import type { Dictionary } from "./he";
 
 export const en: Dictionary = {
@@ -89,6 +90,8 @@ export const en: Dictionary = {
     price_asc: "Starting price: low to high",
     price_desc: "Starting price: high to low",
     newest: "Recently added",
+    sold_desc: "Sale price: high to low",
+    sold_asc: "Sale price: low to high",
     starts_soon: "Date: soonest",
     starts_latest: "Date: latest",
     title: "Auction name",
@@ -189,4 +192,5 @@ export const en: Dictionary = {
   ...enApp,
   ...enLive,
   ...enAdmin,
+  ...enMe,
 };

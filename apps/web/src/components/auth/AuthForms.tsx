@@ -7,9 +7,16 @@ import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { api, errorMessage, hardNavigate } from "@/lib/client-api";
 
-/** Only same-site relative paths are honoured as post-login destinations (no open redirects). */
+/**
+ * Post-sign-in destination (Phase 04.6): the page the user started from. Only same-site relative
+ * paths under a locale are honoured (no open redirects: no scheme, no host, no `//`, no `\`,
+ * no `..` segments). Without a valid `next` the user lands on the public home page — never in
+ * the management system unless sign-in started there.
+ */
 export function safeNext(next: string | undefined, locale: Locale): string {
-  return next && /^\/(he|en)(\/[\w\-./%?=&]*)?$/.test(next) && !next.startsWith("//") ? next : `/${locale}/account`;
+  if (!next || next.length > 600) return `/${locale}`;
+  if (next.startsWith("//") || next.includes("\\") || /(^|\/)\.\.(\/|$)/.test(next)) return `/${locale}`;
+  return /^\/(he|en)(\/[\w\-./%?=&#+,~]*)?$/.test(next) ? next : `/${locale}`;
 }
 
 function useSubmit() {

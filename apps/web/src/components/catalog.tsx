@@ -3,42 +3,62 @@
  * All copy comes from the dictionary; all formatting from i18n/format.
  */
 import Link from "next/link";
-import type { AuctionSummaryDto, LotStatus, LotSummaryDto, PublicAuctionStatus } from "@find/contracts";
-import { Amount, AuctionCard, AuctionRow, Badge, EmptyState, LotCard, Pagination, type BadgeTone } from "@find/ui";
+import type { AuctionPhase, AuctionSummaryDto, LotStatus, LotSummaryDto, PublicAuctionStatus } from "@find/contracts";
+import { AuctionCard, AuctionRow, Badge, EmptyState, LotCard, Pagination, type BadgeTone } from "@find/ui";
 import type { Dictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
-import { formatDate, formatEstimate, formatMoney, formatShortDateTime } from "@/i18n/format";
+import { formatDate, formatShortDateTime } from "@/i18n/format";
 import { routes } from "@/lib/routes";
+import { FavoriteButton } from "./favorites";
+import { LotPrice, resultOf } from "./lot-price";
 
 const AUCTION_TONE: Record<PublicAuctionStatus, BadgeTone> = { PUBLISHED: "brand", PRE_BIDDING: "brand", OPEN: "live", PAUSED: "neutral", CLOSED: "neutral", CANCELLED: "negative" };
-const LOT_TONE: Partial<Record<LotStatus, BadgeTone>> = { SOLD: "positive", UNSOLD: "neutral", WITHDRAWN: "negative", PAUSED: "neutral", CLOSING: "live", CANCELLED: "negative" };
+const PHASE_TONE: Record<AuctionPhase, BadgeTone> = { UPCOMING: "brand", PRE_BIDDING: "brand", LIVE: "live", PAUSED: "neutral", ENDED: "neutral", CANCELLED: "negative", HISTORICAL: "neutral" };
+const LOT_TONE: Partial<Record<LotStatus, BadgeTone>> = { PAUSED: "neutral", CLOSING: "live" };
 
-export function AuctionStatusBadge({ status, t }: { status: PublicAuctionStatus; t: Dictionary }) {
+/** Auction status badge: the Phase 04.6 phase when the API provides it, else the legacy status. */
+export function AuctionStatusBadge({ status, phase, t }: { status: PublicAuctionStatus; phase?: AuctionPhase; t: Dictionary }) {
+  if (phase) return <Badge tone={PHASE_TONE[phase]}>{t.cat.phase[phase]}</Badge>;
   return <Badge tone={AUCTION_TONE[status]}>{t.status.auction[status]}</Badge>;
 }
 
-/** Only statuses that tell the visitor something beyond the auction state get a badge. */
+/** Badge only for in-progress states; final results are shown prominently in the price area. */
 export function LotStatusBadge({ status, t }: { status: LotStatus; t: Dictionary }) {
   const tone = LOT_TONE[status];
   return tone ? <Badge tone={tone}>{t.status.lot[status]}</Badge> : null;
 }
 
-export function LotGrid({ lots, locale, t, headingLevel = "h3", showAuctionDate = true }: { lots: LotSummaryDto[]; locale: Locale; t: Dictionary; headingLevel?: "h2" | "h3"; showAuctionDate?: boolean }) {
+export type LotView = "grid" | "list";
+
+export function LotGrid({
+  lots,
+  locale,
+  t,
+  headingLevel = "h3",
+  showAuctionDate = true,
+  view = "grid",
+  favorites = true,
+}: {
+  lots: LotSummaryDto[];
+  locale: Locale;
+  t: Dictionary;
+  headingLevel?: "h2" | "h3";
+  showAuctionDate?: boolean;
+  view?: LotView;
+  favorites?: boolean;
+}) {
   return (
-    <ul className="f-lots" data-testid="lot-grid">
+    <ul className={view === "list" ? "f-lots f-lots--list" : "f-lots"} data-testid="lot-grid" data-view={view}>
       {lots.map((lot) => {
-        const estimate = formatEstimate(lot.estimateLow, lot.estimateHigh, locale);
-        const badge = LOT_TONE[lot.status] ? (
-          <LotStatusBadge status={lot.status} t={t} />
-        ) : lot.auction.status === "OPEN" ? (
-          <AuctionStatusBadge status="OPEN" t={t} />
-        ) : null;
+        const live = !resultOf(lot) && (lot.auction.phase === "LIVE" || (!lot.auction.phase && lot.auction.status === "OPEN"));
+        const badge = LOT_TONE[lot.status] ? <LotStatusBadge status={lot.status} t={t} /> : live ? <AuctionStatusBadge status="OPEN" phase="LIVE" t={t} /> : null;
         return (
-          <li key={`${lot.house.slug}/${lot.auction.slug}/${lot.lotNumber}`}>
+          <li key={`${lot.house.slug}/${lot.auction.slug}/${lot.lotNumber}`} data-testid="lot-card" data-result={resultOf(lot)?.state ?? "NONE"}>
             <LotCard
               href={routes.lot(locale, lot.house.slug, lot.auction.slug, lot.lotNumber)}
               title={lot.title}
               image={lot.primaryImage}
+              lotNumber={<bdi>{lot.lotNumber}</bdi>}
               kicker={
                 <>
                   {lot.category ? `${lot.category.name[locale]} · ` : ""}
@@ -47,9 +67,8 @@ export function LotGrid({ lots, locale, t, headingLevel = "h3", showAuctionDate 
               }
               kickerEnd={showAuctionDate ? formatDate(lot.auction.startsAt, lot.auction.timezone, locale) : undefined}
               badge={badge}
-              priceLabel={lot.soldPrice ? t.common.soldPrice : t.common.startingPrice}
-              price={<Amount>{formatMoney(lot.soldPrice ?? lot.startingPrice, locale)}</Amount>}
-              priceNote={estimate ? <>{t.common.estimate}: <Amount>{estimate}</Amount></> : undefined}
+              outcome={<LotPrice lot={lot} locale={locale} t={t} />}
+              favorite={favorites ? <FavoriteButton lot={{ houseSlug: lot.house.slug, auctionSlug: lot.auction.slug, lotNumber: lot.lotNumber }} locale={locale} /> : undefined}
               emptyImageLabel={t.common.noImage}
               linkAs={Link}
               headingLevel={headingLevel}
@@ -69,7 +88,7 @@ export function AuctionGrid({ auctions, locale, t }: { auctions: AuctionSummaryD
   return (
     <ul className="f-auctions" data-testid="auction-grid">
       {auctions.map((a) => (
-        <li key={`${a.house.slug}/${a.slug}`}>
+        <li key={`${a.house.slug}/${a.slug}`} data-phase={a.phase ?? a.status}>
           <AuctionCard
             href={routes.auction(locale, a.house.slug, a.slug)}
             title={a.title}
@@ -78,7 +97,7 @@ export function AuctionGrid({ auctions, locale, t }: { auctions: AuctionSummaryD
             image={a.coverImage}
             when={auctionWhen(a, locale)}
             meta={[t.status.format[a.format], t.common.lotsCount(a.lotCount)]}
-            badge={<AuctionStatusBadge status={a.status} t={t} />}
+            badge={<AuctionStatusBadge status={a.status} phase={a.phase} t={t} />}
             emptyImageLabel={t.common.noImage}
             linkAs={Link}
           />
@@ -92,13 +111,13 @@ export function AuctionRows({ auctions, locale, t }: { auctions: AuctionSummaryD
   return (
     <ul className="f-auctionline">
       {auctions.map((a) => (
-        <li key={`${a.house.slug}/${a.slug}`}>
+        <li key={`${a.house.slug}/${a.slug}`} data-phase={a.phase ?? a.status}>
           <AuctionRow
             href={routes.auction(locale, a.house.slug, a.slug)}
             title={a.title}
             houseName={a.house.name}
             image={a.coverImage}
-            when={auctionWhen(a, locale)}
+            when={a.phase ? `${t.cat.phase[a.phase]} · ${auctionWhen(a, locale)}` : auctionWhen(a, locale)}
             meta={[t.common.lotsCount(a.lotCount)]}
             emptyImageLabel={t.common.noImage}
             linkAs={Link}

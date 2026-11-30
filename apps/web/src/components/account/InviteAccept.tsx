@@ -15,7 +15,7 @@ export function InviteAccept({ locale, token }: { locale: Locale; token: string 
     setError(null);
     try {
       const res = await api.post<{ houseSlug: string }>(`/api/v1/invitations/${token}/accept`, {});
-      hardNavigate(`/${locale}/manage/${res.houseSlug}`);
+      hardNavigate(`/${locale}/management/houses/${res.houseSlug}`);
     } catch (err) {
       setError(errorMessage(err, t.codes));
       setBusy(false);

@@ -4,8 +4,8 @@
  * Money is always grouped by currency (amounts in different currencies are never added) and
  * imported historical results are always reported separately from FIND operational results.
  */
-import type { AuctionFormat, MoneyDto } from "./index.js";
-import type { AuctionPublicationStatus, AuctionRunState, MembershipStatus, RegistrationStatus } from "./manage.js";
+import type { AuctionFormat, AuctionSummaryDto, MoneyDto } from "./index.js";
+import type { AuctionPublicationStatus, AuctionRunState, AuditEventDto, MembershipStatus, RegistrationStatus } from "./manage.js";
 import type { HouseRole } from "./permissions.js";
 import type { PlatformPermission, PlatformRole } from "./settings.js";
 
@@ -44,7 +44,7 @@ export interface AdminOverviewDto {
   engine: { outboxPending: number; outboxFailed: number; oldestPendingAgeMs: number | null; realtimeListenerConnected: boolean; unexpectedFailures: number };
   /** Phase 04 production live sessions (rehearsals and simulations excluded), measured from the database. */
   liveSessions: { available: true; preparing: number; ready: number; live: number; paused: number; completed: number; broadcastsLive: number; mediaProvider: "livekit" | "disabled" };
-  recentActivity: import("./manage.js").AuditEventDto[];
+  recentActivity: AuditEventDto[];
 }
 
 export type AdminTaskCode = "HOUSES_WITHOUT_OWNER" | "PENDING_OWNER_INVITATIONS" | "OUTBOX_FAILED" | "HISTORICAL_IMPORT_FAILED" | "PENDING_REGISTRATIONS_OVER_48H" | "SUSPENDED_HOUSES";
@@ -258,7 +258,7 @@ export interface ContentBlockInput {
 /** Public homepage content (only visible, in-schedule, publicly visible targets). */
 export interface PublicHomeContentDto {
   hero: { eyebrow: string | null; title: string; body: string | null } | null;
-  featuredAuctions: import("./index.js").AuctionSummaryDto[];
+  featuredAuctions: AuctionSummaryDto[];
   featuredHouseSlugs: string[];
   featuredCategorySlugs: string[];
 }

@@ -1,0 +1,29 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+/**
+ * Time left until a scheduled start (display only — the sale opens when the auction house starts
+ * it, never because this counter reached zero).
+ */
+export function Countdown({ to, labels }: { to: string; labels: { startsIn: string; awaiting: string; days: (n: number) => string; hours: (n: number) => string; minutes: (n: number) => string } }) {
+  const target = new Date(to).getTime();
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  if (now === null) return null;
+  const left = target - now;
+  if (left <= 0) return <span data-testid="countdown">{labels.awaiting}</span>;
+  const mins = Math.floor(left / 60_000);
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  return (
+    <span className="f-countdown" data-testid="countdown">
+      {labels.startsIn} {d ? labels.days(d) : null} {d || h ? labels.hours(h) : null} {labels.minutes(m)}
+    </span>
+  );
+}

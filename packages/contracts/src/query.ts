@@ -16,9 +16,17 @@ export const SEARCH = {
   maxQueryLength: 100,
 } as const;
 
-/** `catalog` = auction date, then catalogue order (within one auction: catalogue order). */
-export const LOT_SORTS = ["catalog", "price_asc", "price_desc", "newest"] as const;
+/**
+ * `catalog` = auction date, then catalogue order (within one auction: catalogue order).
+ * `price_*` = opening price. `sold_*` (Phase 04.6) = published final (hammer) price of finished
+ * sales; lots without a published price sort last.
+ */
+export const LOT_SORTS = ["catalog", "price_asc", "price_desc", "newest", "sold_desc", "sold_asc"] as const;
 export type LotSort = (typeof LOT_SORTS)[number];
+
+/** Phase 04.6 result filter for finished sales. */
+export const LOT_RESULT_FILTERS = ["sold", "unsold", "withdrawn"] as const;
+export type LotResultFilter = (typeof LOT_RESULT_FILTERS)[number];
 
 export const AUCTION_SORTS = ["starts_soon", "starts_latest", "title"] as const;
 export type AuctionSort = (typeof AUCTION_SORTS)[number];
@@ -40,6 +48,17 @@ export interface LotSearchQuery extends PageQuery {
   when?: AuctionWhen;
   category?: string;
   house?: string;
+  sort?: LotSort;
+}
+
+/** Phase 04.6: filters inside one auction catalogue (single currency, so price ranges are exact). */
+export interface AuctionLotsQuery extends PageQuery {
+  q?: string;
+  category?: string;
+  result?: LotResultFilter;
+  /** Decimal major units in the auction currency ("1500", "1,500.50"). */
+  minPrice?: string;
+  maxPrice?: string;
   sort?: LotSort;
 }
 

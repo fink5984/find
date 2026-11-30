@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { JsonLogger } from "./common/logger.js";
 import { APP_CONFIG, type AppConfig } from "./config/app-config.js";
 import { DatabaseModule } from "./database/database.module.js";
+import { AccountModule } from "./modules/account/account.module.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
 import { AuctionEngineModule } from "./modules/auction-engine/auction-engine.module.js";
 import { AuditModule } from "./modules/audit/audit.service.js";
@@ -53,6 +54,7 @@ export class AppModule {
         AdminModule,
         AuctionEngineModule,
         LiveModule,
+        AccountModule,
         JobsModule,
         HealthModule,
       ],

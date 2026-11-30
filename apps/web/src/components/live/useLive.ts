@@ -1,5 +1,6 @@
 "use client";
 
+import { useFavorites as useSharedFavorites } from "@/components/favorites";
 /**
  * Shared live-state hooks. The server snapshot is authoritative; the stream only accelerates it:
  * engine events are applied in order to the current lot, anything else (gap, session event,
@@ -144,30 +145,40 @@ export function useStaffLive(base: string) {
 }
 
 /** Local favourites (this device only; no account data). */
+/**
+ * Favourites in the live room (Phase 04.6): the same account-backed store as the catalogue, so a
+ * heart set here shows up on every device and in the catalogue. `key` is "house/auction".
+ * Lists stored by the Phase 04 room on this device are migrated once.
+ */
 export function useFavorites(key: string) {
-  const storageKey = `find:fav:${key}`;
-  const [favs, setFavs] = useState<string[]>([]);
+  const shared = useSharedFavorites();
+  const [houseSlug = "", auctionSlug = ""] = key.split("/");
+  const prefix = `${houseSlug}/${auctionSlug}/`;
+  const favs = shared ? [...shared.keys].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length)) : [];
   useEffect(() => {
+    if (!shared?.ready) return;
+    const legacyKey = `find:fav:${key}`;
+    let legacy: string[] = [];
     try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) setFavs(JSON.parse(raw) as string[]);
+      legacy = JSON.parse(window.localStorage.getItem(legacyKey) ?? "[]") as string[];
     } catch {
-      /* ignore */
+      legacy = [];
     }
-  }, [storageKey]);
+    if (!Array.isArray(legacy) || !legacy.length) return;
+    window.localStorage.removeItem(legacyKey);
+    void (async () => {
+      for (const lotNumber of legacy) {
+        if (typeof lotNumber === "string" && !shared.keys.has(prefix + lotNumber)) await shared.toggle({ houseSlug, auctionSlug, lotNumber }).catch(() => undefined);
+      }
+    })();
+    // Run once when the shared store is ready.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared?.ready]);
   const toggle = useCallback(
-    (lot: string) => {
-      setFavs((cur) => {
-        const next = cur.includes(lot) ? cur.filter((x) => x !== lot) : [...cur, lot];
-        try {
-          window.localStorage.setItem(storageKey, JSON.stringify(next));
-        } catch {
-          /* ignore */
-        }
-        return next;
-      });
+    (lotNumber: string) => {
+      void shared?.toggle({ houseSlug, auctionSlug, lotNumber }).catch(() => undefined);
     },
-    [storageKey],
+    [shared, houseSlug, auctionSlug],
   );
   return { favs, toggle };
 }

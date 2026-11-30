@@ -8,7 +8,9 @@
     "./tokens.css": "./src/styles/tokens.css",
     "./components.css": "./src/styles/components.css",
     "./workspace.css": "./src/styles/workspace.css",
-    "./live.css": "./src/styles/live.css"
+    "./live.css": "./src/styles/live.css",
+    "./management.css": "./src/styles/management.css",
+    "./catalog.css": "./src/styles/catalog.css"
   },
   "sideEffects": [
     "**/*.css"

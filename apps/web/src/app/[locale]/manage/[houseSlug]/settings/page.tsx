@@ -62,12 +62,11 @@ export default async function SettingsPage({ params }: { params: Params }) {
               path={`${api}/settings`}
               submitLabel={t.adm.save}
               testId="house-contact"
-              transform={(v) => ({ addressLine: v.addressLine || null, postalCode: v.postalCode || null, contactEmail: v.contactEmail || null, contactPhone: v.contactPhone || null })}
               fields={[
-                { name: "addressLine", label: H.address, initial: house.addressLine },
-                { name: "postalCode", label: H.postal, initial: house.postalCode, ltr: true },
-                { name: "contactEmail", label: H.email, type: "email", initial: house.contactEmail },
-                { name: "contactPhone", label: H.phone, initial: house.contactPhone, ltr: true },
+                { name: "addressLine", label: H.address, initial: house.addressLine, as: "nullable" },
+                { name: "postalCode", label: H.postal, initial: house.postalCode, ltr: true, as: "nullable" },
+                { name: "contactEmail", label: H.email, type: "email", initial: house.contactEmail, as: "nullable" },
+                { name: "contactPhone", label: H.phone, initial: house.contactPhone, ltr: true, as: "nullable" },
               ]}
             />
           </Panel>

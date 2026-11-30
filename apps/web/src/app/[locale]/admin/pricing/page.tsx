@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { CommissionAgreementDto } from "@find/contracts";
 import { PageHead, Panel } from "@find/ui";
 import { QuickForm } from "@/components/admin/AdminKit";
-import { CommissionTable, commissionBody, commissionFields } from "@/components/admin/Commission";
+import { CommissionTable, commissionFields } from "@/components/admin/Commission";
 import { authedGetOrNotFound } from "@/lib/api";
 import { resolveLocale } from "@/lib/page";
 
@@ -21,7 +21,7 @@ export default async function AdminPricingPage({ params }: { params: Promise<{ l
       <PageHead title={P.title} subtitle={P.lead} />
       <Panel title={P.platform}>
         <CommissionTable rows={rows} t={t} locale={locale} />
-        <QuickForm locale={locale} path="/api/v1/admin/pricing/commission" submitLabel={t.adm.save} fields={commissionFields(t)} transform={commissionBody} testId="platform-commission" />
+        <QuickForm locale={locale} path="/api/v1/admin/pricing/commission" submitLabel={t.adm.save} fields={commissionFields(t)} testId="platform-commission" />
       </Panel>
     </div>
   );

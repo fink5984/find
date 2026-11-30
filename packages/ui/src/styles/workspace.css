@@ -373,6 +373,9 @@
 }
 
 .f-tablewrap {
+  /* Contain absolutely positioned descendants (e.g. visually-hidden header labels): without a
+     positioned ancestor they escape the scroll box and widen the page in RTL (390px overflow). */
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--f-color-line);
   border-radius: var(--f-radius-lg);
@@ -548,6 +551,8 @@
 
 .f-stack {
   display: grid;
+  /* minmax(0, 1fr): wide content (tables) scrolls inside its own box instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 

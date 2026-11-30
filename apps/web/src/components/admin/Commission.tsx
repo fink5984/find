@@ -6,25 +6,16 @@ import type { Dictionary } from "@/i18n";
 export function commissionFields(t: Dictionary) {
   const P = t.adm.pricing;
   return [
-    { name: "rateBps", label: P.rate, type: "number" as const, required: true },
+    { name: "rateBps", label: P.rate, type: "number" as const, required: true, as: "number" as const },
     { name: "basis", label: P.basis, type: "select" as const, options: Object.entries(P.bases).map(([value, label]) => ({ value, label })), initial: "HAMMER" },
-    { name: "currency", label: P.currency, type: "select" as const, options: [{ value: "", label: "—" }, ...["ILS", "USD", "EUR", "GBP"].map((c) => ({ value: c, label: c }))] },
-    { name: "minimumFeeMinor", label: P.minFee, type: "number" as const },
-    { name: "fixedFeeMinor", label: P.fixedFee, type: "number" as const },
-    { name: "effectiveFrom", label: P.effectiveFrom, type: "datetime" as const, required: true },
+    { name: "currency", label: P.currency, type: "select" as const, as: "nullable" as const, options: [{ value: "", label: "—" }, ...["ILS", "USD", "EUR", "GBP"].map((c) => ({ value: c, label: c }))] },
+    { name: "minimumFeeMinor", label: P.minFee, type: "number" as const, as: "nullable" as const },
+    { name: "fixedFeeMinor", label: P.fixedFee, type: "number" as const, as: "nullable" as const },
+    { name: "effectiveFrom", label: P.effectiveFrom, type: "datetime" as const, required: true, as: "iso" as const },
     { name: "reason", label: t.adm.reason, required: true },
   ];
 }
 
-export const commissionBody = (v: Record<string, string | boolean>) => ({
-  rateBps: Number(v.rateBps),
-  basis: v.basis,
-  currency: v.currency || null,
-  minimumFeeMinor: v.minimumFeeMinor ? String(v.minimumFeeMinor) : null,
-  fixedFeeMinor: v.fixedFeeMinor ? String(v.fixedFeeMinor) : null,
-  effectiveFrom: v.effectiveFrom ? new Date(String(v.effectiveFrom)).toISOString() : "",
-  reason: v.reason,
-});
 
 export function CommissionTable({ rows, t, locale }: { rows: CommissionAgreementDto[]; t: Dictionary; locale: string }) {
   const P = t.adm.pricing;

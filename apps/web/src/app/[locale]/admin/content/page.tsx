@@ -10,8 +10,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: t.adm.nav.content, robots: { index: false } };
 }
 
-const iso = (v: string | boolean | undefined) => (typeof v === "string" && v ? new Date(v).toISOString() : null);
-
 /** Content consumed by the existing home page: featured auctions/houses and the hero block. */
 export default async function AdminContentPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await resolveLocale(params);
@@ -32,7 +30,7 @@ export default async function AdminContentPage({ params }: { params: Promise<{ l
                 {!f.isVisible ? <Badge tone="neutral">{t.settings.hidden}</Badge> : null}
               </span>
               <span className="f-inline">
-                <ActionButton locale={locale} label={f.isVisible ? t.settings.hidden : t.settings.visible} method="PATCH" path={`${api}/featured/${f.id}`} transform={() => ({ isVisible: !f.isVisible })} />
+                <ActionButton locale={locale} label={f.isVisible ? t.settings.hidden : t.settings.visible} method="PATCH" path={`${api}/featured/${f.id}`} extra={{ isVisible: !f.isVisible }} />
                 <ActionButton locale={locale} label={t.adm.delete} method="DELETE" path={`${api}/featured/${f.id}`} confirmText={t.adm.delete} />
               </span>
             </li>
@@ -43,14 +41,13 @@ export default async function AdminContentPage({ params }: { params: Promise<{ l
           path={`${api}/featured`}
           submitLabel={t.adm.create}
           testId="featured-create"
-          transform={(v) => ({ kind: v.kind, houseSlug: v.houseSlug, auctionSlug: v.kind === "AUCTION" ? v.auctionSlug || null : null, position: Number(v.position || 0), startsAt: iso(v.startsAt), endsAt: iso(v.endsAt), isVisible: Boolean(v.isVisible) })}
           fields={[
             { name: "kind", label: C.kind, type: "select", options: Object.entries(C.kinds).map(([value, label]) => ({ value, label })), initial: "AUCTION" },
             { name: "houseSlug", label: C.houseSlug, required: true, ltr: true },
-            { name: "auctionSlug", label: C.auctionSlug, ltr: true },
-            { name: "position", label: C.position, type: "number", initial: 0 },
-            { name: "startsAt", label: C.starts, type: "datetime" },
-            { name: "endsAt", label: C.ends, type: "datetime" },
+            { name: "auctionSlug", label: C.auctionSlug, ltr: true, as: "nullable" },
+            { name: "position", label: C.position, type: "number", initial: 0, as: "number" },
+            { name: "startsAt", label: C.starts, type: "datetime", as: "iso" },
+            { name: "endsAt", label: C.ends, type: "datetime", as: "iso" },
             { name: "isVisible", label: C.visible, type: "checkbox", initial: true },
           ]}
         />
@@ -72,17 +69,16 @@ export default async function AdminContentPage({ params }: { params: Promise<{ l
           path={`${api}/blocks`}
           submitLabel={t.adm.create}
           testId="block-create"
-          transform={(v) => ({ eyebrowHe: v.eyebrowHe || null, eyebrowEn: v.eyebrowEn || null, titleHe: v.titleHe, titleEn: v.titleEn, bodyHe: v.bodyHe || null, bodyEn: v.bodyEn || null, position: Number(v.position || 0), startsAt: iso(v.startsAt), endsAt: iso(v.endsAt), isVisible: Boolean(v.isVisible) })}
           fields={[
-            { name: "eyebrowHe", label: C.eyebrowHe },
-            { name: "eyebrowEn", label: C.eyebrowEn },
+            { name: "eyebrowHe", label: C.eyebrowHe, as: "nullable" },
+            { name: "eyebrowEn", label: C.eyebrowEn, as: "nullable" },
             { name: "titleHe", label: C.titleHe, required: true },
             { name: "titleEn", label: C.titleEn, required: true },
-            { name: "bodyHe", label: C.bodyHe, type: "textarea" },
-            { name: "bodyEn", label: C.bodyEn, type: "textarea" },
-            { name: "position", label: C.position, type: "number", initial: 0 },
-            { name: "startsAt", label: C.starts, type: "datetime" },
-            { name: "endsAt", label: C.ends, type: "datetime" },
+            { name: "bodyHe", label: C.bodyHe, type: "textarea", as: "nullable" },
+            { name: "bodyEn", label: C.bodyEn, type: "textarea", as: "nullable" },
+            { name: "position", label: C.position, type: "number", initial: 0, as: "number" },
+            { name: "startsAt", label: C.starts, type: "datetime", as: "iso" },
+            { name: "endsAt", label: C.ends, type: "datetime", as: "iso" },
             { name: "isVisible", label: C.visible, type: "checkbox", initial: true },
           ]}
         />

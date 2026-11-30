@@ -24,6 +24,22 @@ export interface FieldSpec {
   initial?: string | boolean | number | null;
   ltr?: boolean;
   hint?: string;
+  /** Request conversion (declarative so server components can pass field specs to these client components). */
+  as?: "string" | "number" | "nullable" | "iso";
+}
+
+/** Builds the JSON body from the field values (no functions cross the server/client boundary). */
+function buildBody(fields: FieldSpec[], values: Record<string, string | boolean>, extra?: Record<string, unknown>): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const f of fields) {
+    const v = values[f.name];
+    if (f.type === "checkbox") body[f.name] = Boolean(v);
+    else if (f.as === "number") body[f.name] = v === "" || v === undefined ? undefined : Number(v);
+    else if (f.as === "nullable") body[f.name] = v === "" || v === undefined ? null : String(v);
+    else if (f.as === "iso") body[f.name] = typeof v === "string" && v ? new Date(v).toISOString() : null;
+    else body[f.name] = v;
+  }
+  return { ...body, ...(extra ?? {}) };
 }
 
 function errorText(t: T, e: unknown): string {
@@ -70,7 +86,7 @@ function Inputs({ fields, values, set, idPrefix }: { fields: FieldSpec[]; values
 }
 
 /** A form that submits its fields (after `transform`) to one endpoint, then refreshes the page. */
-export function QuickForm({ locale, fields, method = "POST", path, submitLabel, transform, testId, onDone, inline = false }: { locale: Locale; fields: FieldSpec[]; method?: "POST" | "PUT" | "PATCH"; path: string; submitLabel: string; transform?: (v: Record<string, string | boolean>) => Record<string, unknown>; testId?: string; onDone?: (result: unknown) => void; inline?: boolean }) {
+export function QuickForm({ locale, fields, method = "POST", path, submitLabel, extra, testId, inline = false }: { locale: Locale; fields: FieldSpec[]; method?: "POST" | "PUT" | "PATCH"; path: string; submitLabel: string; extra?: Record<string, unknown>; testId?: string; inline?: boolean }) {
   const t = getDictionary(locale);
   const router = useRouter();
   const [values, setValues] = useState(() => initialValues(fields));
@@ -81,10 +97,11 @@ export function QuickForm({ locale, fields, method = "POST", path, submitLabel, 
     setBusy(true);
     setMsg(null);
     try {
-      const body = transform ? transform(values) : values;
-      const result = method === "POST" ? await api.post(path, body) : method === "PUT" ? await api.put(path, body) : await api.patch(path, body);
+      const body = buildBody(fields, values, extra);
+      if (method === "POST") await api.post(path, body);
+      else if (method === "PUT") await api.put(path, body);
+      else await api.patch(path, body);
       setMsg({ tone: "success", text: t.adm.saved });
-      onDone?.(result);
       router.refresh();
     } catch (err) {
       setMsg({ tone: "error", text: errorText(t, err) });
@@ -110,7 +127,7 @@ export function QuickForm({ locale, fields, method = "POST", path, submitLabel, 
 }
 
 /** A button for one server action; optional fields (reason, password) are asked in a dialog. */
-export function ActionButton({ locale, label, path, method = "POST", fields, confirmText, variant = "outline", transform, testId }: { locale: Locale; label: string; path: string; method?: "POST" | "DELETE" | "PATCH" | "PUT"; fields?: FieldSpec[]; confirmText?: string; variant?: "primary" | "outline" | "soft"; transform?: (v: Record<string, string | boolean>) => Record<string, unknown>; testId?: string }) {
+export function ActionButton({ locale, label, path, method = "POST", fields, confirmText, variant = "outline", extra, testId }: { locale: Locale; label: string; path: string; method?: "POST" | "DELETE" | "PATCH" | "PUT"; fields?: FieldSpec[]; confirmText?: string; variant?: "primary" | "outline" | "soft"; extra?: Record<string, unknown>; testId?: string }) {
   const t = getDictionary(locale);
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -121,7 +138,7 @@ export function ActionButton({ locale, label, path, method = "POST", fields, con
     setBusy(true);
     setErr(null);
     try {
-      const body = transform ? transform(values) : values;
+      const body = buildBody(fields ?? [], values, extra);
       if (method === "DELETE") await api.del(path);
       else if (method === "PATCH") await api.patch(path, body);
       else if (method === "PUT") await api.put(path, body);

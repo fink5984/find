@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import type { PlatformPermission } from "@find/contracts";
+import { PLATFORM_ROLE_PERMISSIONS, type PlatformPermission } from "@find/contracts";
 import { WorkspaceNav } from "@/components/manage/WorkspaceNav";
 import { resolveLocale } from "@/lib/page";
 import { requireMe } from "@/lib/session";
@@ -12,8 +12,11 @@ import { requireMe } from "@/lib/session";
 export default async function AdminLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale, t } = await resolveLocale(params);
   const me = await requireMe(locale, `/${locale}/admin`);
-  if (me.platformRole !== "SUPER_ADMIN" || !me.platformPermissions.length) notFound();
-  const can = (p: PlatformPermission) => me.platformPermissions.includes(p);
+  // An API that predates Phase 04.5 sends no platformPermissions: derive them from the role
+  // (the API still enforces every permission on every call).
+  const perms: readonly PlatformPermission[] = me.platformPermissions ?? (me.platformRole === "SUPER_ADMIN" ? PLATFORM_ROLE_PERMISSIONS.SUPER_ADMIN : []);
+  if (me.platformRole !== "SUPER_ADMIN" || !perms.length) notFound();
+  const can = (p: PlatformPermission) => perms.includes(p);
   const n = t.adm.nav;
   const base = `/${locale}/admin`;
   const items = [

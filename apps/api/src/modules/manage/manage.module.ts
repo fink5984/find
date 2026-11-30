@@ -14,7 +14,7 @@ import { ReportsService } from "./reports.service.js";
 /** Auction-house workspace (tenant-scoped, permission-checked): auctions, catalogue, media, import, bidders, team. */
 @Module({
   imports: [CatalogModule, TenancyModule, ParticipationModule],
-  controllers: [WorkspaceController, ManageAuctionsController, ManageLotsController, ManageMediaController, ManageImportsController, ManageBiddersTeamController],
+  controllers: [WorkspaceController, ManageAuctionsController, ManageLotsController, ManageMediaController, ManageImportsController, ManageBiddersTeamController, ManageReportsController],
   providers: [ManageMapper, ManageAuctionsService, ManageLotsService, DashboardService, ImportService, ReportsService],
   exports: [ManageAuctionsService, ManageMapper, ReportsService],
 })

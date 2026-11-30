@@ -240,6 +240,7 @@
 
 .f-live__list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--f-space-3);
   padding: var(--f-space-2) 0;
@@ -255,7 +256,7 @@
 }
 
 .f-live__list .f-live__grow {
-  flex: 1;
+  flex: 1 1 160px;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -21,7 +21,7 @@ test.describe("auction house workflow", () => {
 
     /* 1. Super admin creates the house and invites the owner -------------- */
     await login(page, "admin@find.example");
-    await page.goto("/he/admin");
+    await page.goto("/he/admin/houses");
     const create = page.getByTestId("create-house");
     await create.locator("#house-name").fill("גלריה אופק (בדיקה)");
     await create.locator("#house-slug").fill(houseSlug);
@@ -171,6 +171,76 @@ test.describe("auction house workflow", () => {
     await expect(buyer.getByTestId("current-price")).toContainText("1,200");
     await expectNoHorizontalOverflow(buyer);
 
+    /* 12. Package 04: the live studio on a second, live-format auction of the same house.
+     *     Four synchronised interfaces: clerk studio, auctioneer view, buyer room, hall display. */
+    const h = { origin };
+    const mgr = `/api/v1/manage/houses/${houseSlug}`;
+    const created = await owner.request.post(`${mgr}/auctions`, { data: { title: "מכירה חיה — בדיקת קצה", format: "LIVE", currency: "ILS", timezone: "Asia/Jerusalem", startsAt: "2027-04-01T17:00:00.000Z", terms: "תנאים." }, headers: h });
+    expect(created.status(), await created.text()).toBe(201);
+    const live = ((await created.json()) as { slug: string }).slug;
+    for (const [n, title] of [["1", "פסל ברונזה E2E"], ["2", "תחריט E2E"]] as const) {
+      const lot = await owner.request.post(`${mgr}/auctions/${live}/lots`, { data: { lotNumber: n, title, startingPriceMinor: "100000" }, headers: h });
+      expect(lot.status(), await lot.text()).toBe(201);
+    }
+    const pub = await owner.request.post(`${mgr}/auctions/${live}/publish`, { data: { confirm: true }, headers: h });
+    expect(pub.status(), await pub.text()).toBe(200);
+    const reg = await buyer.request.post("/api/v1/me/registrations", { data: { houseSlug, auctionSlug: live }, headers: h });
+    expect(reg.status(), await reg.text()).toBeLessThan(300);
+    const regId = ((await reg.json()) as { id: string }).id;
+    expect((await owner.request.post(`${mgr}/registrations/${regId}/decision`, { data: { action: "approve" }, headers: h })).status()).toBe(200);
+    const liveApi = `${mgr}/auctions/${live}/live`;
+    expect((await owner.request.post(liveApi, { data: {}, headers: h })).status()).toBe(201);
+    expect((await owner.request.post(`${liveApi}/ready`, { data: { ready: true }, headers: h })).status()).toBe(200);
+    const display = await owner.request.post(`${liveApi}/displays`, { data: { label: "Main hall", mode: "PRICE" }, headers: h });
+    const secret = ((await display.json()) as { secret: string }).secret;
+
+    await owner.goto(`/he/manage/${houseSlug}/auctions/${live}/live/studio`);
+    await owner.getByTestId("acquire-control").click();
+    await expect(owner.getByTestId("control-bar")).toHaveAttribute("data-held", "yes");
+    await owner.getByTestId("cmd-START").click();
+    await expect(owner.getByTestId("staff-session-status")).toHaveText("בשידור חי");
+
+    const auctioneer = await ownerCtx.newPage();
+    await auctioneer.goto(`/he/manage/${houseSlug}/auctions/${live}/live/auctioneer`);
+    await buyer.goto(`/he/houses/${houseSlug}/auctions/${live}/live`);
+    await expect(buyer.getByTestId("live-session-status")).toHaveText("בשידור חי");
+    const hallCtx = await browser.newContext();
+    const hall = await hallCtx.newPage();
+    await hall.goto(`/he/hall#token=${secret}`);
+    await expect(hall.getByTestId("hall-display")).toHaveAttribute("data-status", "LIVE");
+    // The video player is mounted once; without a configured provider it says so (no fake stream).
+    const video = buyer.getByTestId("video-player");
+    await expect(video).toContainText("שידור וידאו אינו מוגדר במערכת זו.");
+    await video.evaluate((el) => el.setAttribute("data-mounted-marker", "first"));
+
+    await owner.getByTestId("cmd-OPEN_NEXT").click();
+    for (const p of [buyer, auctioneer]) await expect(p.getByTestId("live-price-block")).toHaveAttribute("data-lot", "1");
+    await buyer.locator("#bid-1").fill("1,000");
+    await buyer.getByTestId("bid-button").click();
+    await buyer.getByTestId("confirm-bid").click();
+    await expect(buyer.getByText("ההצעה התקבלה.")).toBeVisible();
+    for (const p of [buyer, owner, auctioneer]) await expect(p.getByTestId("live-current-price")).toContainText("1,000");
+    await expect(hall.getByTestId("hall-price")).toContainText("1,000");
+
+    await owner.getByTestId("cmd-GOING_ONCE").click();
+    for (const p of [buyer, auctioneer]) await expect(p.getByTestId("closing-call")).toHaveText("פעם ראשונה");
+    await expect(hall.getByTestId("hall-price")).toContainText("פעם ראשונה");
+    await owner.getByTestId("cmd-GOING_TWICE").click();
+    await expect(buyer.getByTestId("closing-call")).toHaveText("פעם שנייה");
+    await owner.getByTestId("cmd-SELL").click();
+    await owner.getByTestId("confirm-action").click();
+    for (const p of [buyer, owner, auctioneer]) await expect(p.getByTestId("live-price-block")).toHaveAttribute("data-status", "SOLD");
+    await expect(hall.getByTestId("hall-price")).toContainText("נמכר");
+
+    // Next lot: the same video element is still mounted (no reconnect on lot transitions).
+    await owner.getByTestId("cmd-OPEN_NEXT").click();
+    await expect(buyer.getByTestId("live-price-block")).toHaveAttribute("data-lot", "2");
+    await expect(buyer.getByTestId("video-player")).toHaveAttribute("data-mounted-marker", "first");
+    await expectNoHorizontalOverflow(buyer);
+    await buyer.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(buyer);
+
+    await hallCtx.close();
     await ownerCtx.close();
     await buyerCtx.close();
   });

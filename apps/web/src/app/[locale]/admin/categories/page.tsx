@@ -18,7 +18,6 @@ export default async function AdminCategoriesPage({ params }: { params: Promise<
   const api = "/api/v1/admin/categories";
   const imageOptions = [{ value: "", label: C.none }, ...images.map((i) => ({ value: i.id, label: i.originalFilename }))];
   const parentOptions = [{ value: "", label: C.none }, ...cats.map((c) => ({ value: c.id, label: locale === "he" ? c.name.he : c.name.en }))];
-  const toBody = (v: Record<string, string | boolean>) => ({ slug: v.slug, nameHe: v.nameHe, nameEn: v.nameEn, parentId: v.parentId || null, sortOrder: Number(v.sortOrder || 0), isActive: Boolean(v.isActive), isFeatured: Boolean(v.isFeatured), imageAssetId: v.imageAssetId || null });
   return (
     <div className="f-stack">
       <PageHead title={C.title} />
@@ -31,13 +30,12 @@ export default async function AdminCategoriesPage({ params }: { params: Promise<
           path={api}
           submitLabel={t.adm.create}
           testId="category-create"
-          transform={toBody}
           fields={[
             { name: "slug", label: C.slug, required: true, ltr: true },
             { name: "nameHe", label: C.nameHe, required: true },
             { name: "nameEn", label: C.nameEn, required: true },
-            { name: "parentId", label: C.parent, type: "select", options: parentOptions },
-            { name: "sortOrder", label: C.order, type: "number", initial: 0 },
+            { name: "parentId", label: C.parent, type: "select", options: parentOptions, as: "nullable" },
+            { name: "sortOrder", label: C.order, type: "number", initial: 0, as: "number" },
             { name: "isActive", label: C.active, type: "checkbox", initial: true },
             { name: "isFeatured", label: C.featured, type: "checkbox", initial: false },
           ]}
@@ -83,16 +81,15 @@ export default async function AdminCategoriesPage({ params }: { params: Promise<
                       label={t.adm.edit}
                       method="PATCH"
                       path={`${api}/${c.id}`}
-                      transform={toBody}
-                      fields={[
+                                  fields={[
                         { name: "slug", label: C.slug, initial: c.slug, required: true, ltr: true },
                         { name: "nameHe", label: C.nameHe, initial: c.name.he, required: true },
                         { name: "nameEn", label: C.nameEn, initial: c.name.en, required: true },
-                        { name: "parentId", label: C.parent, type: "select", options: parentOptions.filter((o) => o.value !== c.id), initial: c.parentId ?? "" },
-                        { name: "sortOrder", label: C.order, type: "number", initial: c.sortOrder },
+                        { name: "parentId", label: C.parent, type: "select", options: parentOptions.filter((o) => o.value !== c.id), initial: c.parentId ?? "", as: "nullable" },
+                        { name: "sortOrder", label: C.order, type: "number", initial: c.sortOrder, as: "number" },
                         { name: "isActive", label: C.active, type: "checkbox", initial: c.isActive },
                         { name: "isFeatured", label: C.featured, type: "checkbox", initial: c.isFeatured },
-                        { name: "imageAssetId", label: t.adm.upload, type: "select", options: imageOptions, initial: c.image?.assetId ?? "" },
+                        { name: "imageAssetId", label: t.adm.upload, type: "select", options: imageOptions, initial: c.image?.assetId ?? "", as: "nullable" },
                       ]}
                     />
                     <ActionButton

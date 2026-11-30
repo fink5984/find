@@ -4,7 +4,7 @@ import { HOUSE_ROLES, PERMISSIONS, ROLE_PERMISSIONS, type AdminHouseDto, type Au
 import { Badge, Breadcrumbs, Notice, PageHead, Panel } from "@find/ui";
 import { AdminHouseActions } from "@/components/admin/AdminForms";
 import { QuickForm, SettingsEditor, UploadButton } from "@/components/admin/AdminKit";
-import { CommissionTable, commissionBody, commissionFields } from "@/components/admin/Commission";
+import { CommissionTable, commissionFields } from "@/components/admin/Commission";
 import { AuctionsTable } from "@/components/manage/shared";
 import { authedGetOrNotFound } from "@/lib/api";
 import { resolveLocale } from "@/lib/page";
@@ -77,12 +77,11 @@ export default async function AdminHousePage({ params }: { params: Params }) {
             path={apiBase}
             submitLabel={t.adm.save}
             testId="admin-house-contact"
-            transform={(v) => ({ addressLine: v.addressLine || null, postalCode: v.postalCode || null, contactEmail: v.contactEmail || null, contactPhone: v.contactPhone || null })}
             fields={[
-              { name: "addressLine", label: H.address, initial: house.addressLine },
-              { name: "postalCode", label: H.postal, initial: house.postalCode, ltr: true },
-              { name: "contactEmail", label: H.email, type: "email", initial: house.contactEmail },
-              { name: "contactPhone", label: H.phone, initial: house.contactPhone, ltr: true },
+              { name: "addressLine", label: H.address, initial: house.addressLine, as: "nullable" },
+              { name: "postalCode", label: H.postal, initial: house.postalCode, ltr: true, as: "nullable" },
+              { name: "contactEmail", label: H.email, type: "email", initial: house.contactEmail, as: "nullable" },
+              { name: "contactPhone", label: H.phone, initial: house.contactPhone, ltr: true, as: "nullable" },
             ]}
           />
         </Panel>
@@ -92,7 +91,7 @@ export default async function AdminHousePage({ params }: { params: Params }) {
       </div>
       <Panel title={H.commission} id="house-commission">
         <CommissionTable rows={commission} t={t} locale={locale} />
-        <QuickForm locale={locale} path={`/api/v1/admin/pricing/houses/${encodeURIComponent(houseSlug)}/commission`} submitLabel={t.adm.save} fields={commissionFields(t)} transform={commissionBody} testId="house-commission" />
+        <QuickForm locale={locale} path={`/api/v1/admin/pricing/houses/${encodeURIComponent(houseSlug)}/commission`} submitLabel={t.adm.save} fields={commissionFields(t)} testId="house-commission" />
       </Panel>
       <Panel title={H.permissions} id="house-permissions">
         <div className="f-tablewrap">

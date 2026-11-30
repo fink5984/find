@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function LiveManagePage({ params }: { params: Params }) {
   const { locale, t } = await resolveLocale(params);
   const { houseSlug } = await params;
-  const list = await authedGetOrNotFound<PageDto<ManageAuctionSummaryDto>>(`/manage/houses/${encodeURIComponent(houseSlug)}/auctions`, { page: 1, pageSize: 100 });
+  const list = await authedGetOrNotFound<PageDto<ManageAuctionSummaryDto>>(`/manage/houses/${encodeURIComponent(houseSlug)}/auctions`, { page: 1, pageSize: 60 });
   const live = list.items.filter((a) => a.format === "LIVE");
   return (
     <>

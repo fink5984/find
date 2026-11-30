@@ -29,7 +29,7 @@ export default async function AdminUserPage({ params }: { params: Params }) {
         <div className="f-inline" data-testid="user-security-actions">
           {u.status === "ACTIVE" ? <ActionButton locale={locale} label={U.suspend} path={`${api}/suspend`} fields={sec} testId="user-suspend" /> : <ActionButton locale={locale} label={U.reactivate} path={`${api}/reactivate`} fields={sec} testId="user-reactivate" />}
           <ActionButton locale={locale} label={U.revoke} path={`${api}/revoke-sessions`} fields={sec} />
-          <ActionButton locale={locale} label={u.platformRole === "SUPER_ADMIN" ? U.removeAdmin : U.makeAdmin} path={`${api}/platform-role`} fields={sec} transform={(v) => ({ ...v, role: u.platformRole === "SUPER_ADMIN" ? "USER" : "SUPER_ADMIN" })} />
+          <ActionButton locale={locale} label={u.platformRole === "SUPER_ADMIN" ? U.removeAdmin : U.makeAdmin} path={`${api}/platform-role`} fields={sec} extra={{ role: u.platformRole === "SUPER_ADMIN" ? "USER" : "SUPER_ADMIN" }} />
         </div>
       )}
       <div className="f-split">

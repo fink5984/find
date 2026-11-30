@@ -27,7 +27,7 @@ export function AccountActions({ me, locale, t }: { me: MeDto | null; locale: Lo
           {t.ws.workspace}
         </Link>
       ) : null}
-      <AccountMenu me={me} locale={locale} t={t} />
+      <AccountMenu me={me} locale={locale} />
     </>
   );
 }

@@ -9,11 +9,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { MeDto } from "@find/contracts";
-import type { Dictionary } from "@/i18n";
+import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { api } from "@/lib/client-api";
 
-export function AccountMenu({ me, locale, t }: { me: MeDto; locale: Locale; t: Dictionary }) {
+export function AccountMenu({ me, locale }: { me: MeDto; locale: Locale }) {
+  // Dictionaries contain functions, which cannot cross the server/client boundary: load it here.
+  const t = getDictionary(locale);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();

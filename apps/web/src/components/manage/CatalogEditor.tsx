@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { parseDecimalToMinor, type BulkResultDto, type CategoryDto, type ManageLotDto, type MediaAssetDto, type PageDto } from "@find/contracts";
 import { Art, Badge, Button, buttonClass, Dialog, Field, Icon, Notice } from "@find/ui";
 import { getDictionary } from "@/i18n";
@@ -390,12 +390,23 @@ function LotEditor({
 }) {
   const t = getDictionary(locale);
   const c = t.catalog;
+  const S = t.mg.autosave;
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [library, setLibrary] = useState<MediaAssetDto[]>([]);
   const [current, setCurrent] = useState(lot);
   const published = current?.publicationStatus === "PUBLISHED";
+  // Phase 04.7: autosave of existing lots (debounced), with an explicit save state and conflict
+  // handling: the API refuses a write based on an outdated version (STALE_WRITE), so two staff
+  // members never silently overwrite each other.
+  const [saveState, setSaveState] = useState<"idle" | "dirty" | "saving" | "saved" | "error" | "conflict">("idle");
+  const [formKey, setFormKey] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
 
   useEffect(() => {
     if (!current) return;
@@ -420,16 +431,17 @@ function LotEditor({
     return parseDecimalToMinor(text, 2) ?? undefined;
   };
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+  const save = async (form: HTMLFormElement, auto: boolean) => {
+    if (timer.current) window.clearTimeout(timer.current);
+    if (auto && (!form.checkValidity() || saveState === "conflict")) return;
+    const fd = new FormData(form);
     const text = (k: string) => String(fd.get(k) ?? "").trim();
     const startingPriceMinor = money(fd.get("start"), true);
     const estimateLowMinor = money(fd.get("low"), false);
     const estimateHighMinor = money(fd.get("high"), false);
     const reservePriceMinor = money(fd.get("reserve"), false);
     if (!startingPriceMinor || estimateLowMinor === undefined || estimateHighMinor === undefined || reservePriceMinor === undefined) {
-      setError(t.codes.generic);
+      if (!auto) setError(t.codes.generic);
       return;
     }
     const body: Record<string, unknown> = {
@@ -454,15 +466,51 @@ function LotEditor({
     if (current && published) delete body.lotNumber;
     setBusy(true);
     setError(null);
+    setSaveState("saving");
     try {
       const saved = current ? await api.patch<ManageLotDto>(`${base}/${current.id}`, { ...body, expectedUpdatedAt: current.updatedAt }) : await api.post<ManageLotDto>(base, body);
       setDirty(false);
       setCurrent(saved);
+      setSaveState("saved");
       await onSaved(saved);
     } catch (err) {
-      setError(errorMessage(err, t.codes));
+      if (err instanceof ClientApiError && err.code === "STALE_WRITE") {
+        setSaveState("conflict");
+      } else {
+        setSaveState("error");
+        setError(errorMessage(err, t.codes));
+      }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    void save(e.currentTarget, false);
+  };
+
+  const changed = () => {
+    setDirty(true);
+    if (saveState !== "conflict") setSaveState("dirty");
+    // New lots are created explicitly; existing lots save themselves after a short pause.
+    if (!current || !canEdit) return;
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      if (formRef.current) void save(formRef.current, true);
+    }, 2500);
+  };
+
+  const reloadLatest = async () => {
+    if (!current) return;
+    try {
+      const fresh = await api.get<ManageLotDto>(`${base}/${current.id}`);
+      setCurrent(fresh);
+      setDirty(false);
+      setSaveState("idle");
+      setFormKey((k) => k + 1);
+    } catch (err) {
+      setError(errorMessage(err, t.codes));
     }
   };
 
@@ -490,8 +538,16 @@ function LotEditor({
 
   return (
     <Dialog open onClose={close} title={current ? `${c.editLot} · ${current.lotNumber}` : c.newLot} closeLabel={t.lot.close} wide>
-      <form className="f-form" onSubmit={submit} onChange={() => setDirty(true)} data-testid="lot-editor">
+      <form key={formKey} ref={formRef} className="f-form" onSubmit={submit} onChange={changed} data-testid="lot-editor">
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {saveState === "conflict" ? (
+          <Notice tone="warning">
+            {S.conflict}{" "}
+            <button type="button" className="f-textbtn" onClick={() => void reloadLatest()} data-testid="reload-latest">
+              {S.reload}
+            </button>
+          </Notice>
+        ) : null}
         {published ? <Notice tone="warning">{c.publishedLocked}</Notice> : null}
         <fieldset className="f-fieldset" disabled={!canEdit}>
           <legend>{t.auctionForm.basics}</legend>
@@ -616,7 +672,9 @@ function LotEditor({
                 <Icon name="trash" size={16} /> {c.deleteLot}
               </Button>
             ) : null}
-            {dirty ? <span className="f-meta">{t.ws.unsaved}</span> : null}
+            <span className="m-savestate" role="status" data-state={saveState} data-testid="save-state">
+              {saveState === "saving" ? S.saving : saveState === "saved" ? S.saved : saveState === "dirty" || dirty ? (current ? S.pending : t.ws.unsaved) : saveState === "conflict" ? S.conflictShort : saveState === "error" ? S.failed : current ? S.auto : null}
+            </span>
           </div>
         ) : null}
       </form>

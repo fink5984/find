@@ -18,6 +18,7 @@ import { ManageAuctionsService } from "./auctions.manage.service.js";
 import { DashboardService } from "./dashboard.service.js";
 import {
   AttachImageDto,
+  AuctionDuplicateDto,
   AuctionInputDto,
   AuctionListQueryManageDto,
   AuctionPatchDto,
@@ -149,6 +150,12 @@ export class ManageAuctionsController {
     await this.auctions.remove(house, actor, slug, rid);
   }
 
+  /** Phase 04.7: new DRAFT sale from an existing one (chosen parts only; never bids or results). */
+  @Post(":auctionSlug/duplicate")
+  @RequirePermission("auction.edit")
+  duplicate(@CurrentHouse() house: HouseContext, @CurrentActor() actor: Actor, @Param("auctionSlug", AuctionSlugPipe) slug: string, @Body() body: AuctionDuplicateDto, @RequestId() rid: string | null): Promise<ManageAuctionDto> {
+    return this.auctions.duplicate(house, actor, slug, body, rid);
+  }
   @Get(":auctionSlug/publication-check")
   @RequirePermission("catalog.view")
   check(@CurrentHouse() house: HouseContext, @Param("auctionSlug", AuctionSlugPipe) slug: string): Promise<PublicationCheckDto> {

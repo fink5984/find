@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { ManageAuctionDto } from "@find/contracts";
+import type { HouseDashboardDto, ManageAuctionDto } from "@find/contracts";
 import { Breadcrumbs, Eyebrow } from "@find/ui";
 import { AuctionTabs } from "@/components/manage/WorkspaceNav";
+import { AuctionActions } from "@/components/manage/AuctionActions";
 import { PubBadge } from "@/components/manage/shared";
 import { authedGetOrNotFound } from "@/lib/api";
 import { resolveLocale } from "@/lib/page";
@@ -13,7 +14,8 @@ type Params = Promise<{ locale: string; houseSlug: string; auctionSlug: string }
 export default async function AuctionWorkspaceLayout({ children, params }: { children: ReactNode; params: Params }) {
   const { locale, t } = await resolveLocale(params);
   const { houseSlug, auctionSlug } = await params;
-  const auction = await authedGetOrNotFound<ManageAuctionDto>(`/manage/houses/${encodeURIComponent(houseSlug)}/auctions/${encodeURIComponent(auctionSlug)}`);
+  const base = `/manage/houses/${encodeURIComponent(houseSlug)}`;
+  const [auction, dash] = await Promise.all([authedGetOrNotFound<ManageAuctionDto>(`${base}/auctions/${encodeURIComponent(auctionSlug)}`), authedGetOrNotFound<HouseDashboardDto>(`${base}/dashboard`)]);
   const tab = t.auctionForm.tabs;
   return (
     <>
@@ -30,7 +32,10 @@ export default async function AuctionWorkspaceLayout({ children, params }: { chi
           </Eyebrow>
           <h1 data-testid="auction-title">{auction.title}</h1>
         </div>
-        <PubBadge status={auction.publicationStatus} t={t} />
+        <div className="m-headactions">
+          <PubBadge status={auction.publicationStatus} t={t} />
+          <AuctionActions locale={locale} houseSlug={houseSlug} auction={auction} canEdit={dash.permissions.includes("auction.edit") && dash.house.status === "ACTIVE"} />
+        </div>
       </div>
       <AuctionTabs
         label={auction.title}

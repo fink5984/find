@@ -18,7 +18,7 @@ import { AuditService } from "../audit/audit.service.js";
 import { auctionDetailSelect, CatalogMapper, lotDetailSelect } from "../catalog/catalog.mapper.js";
 import type { Actor, HouseContext } from "../identity/guards.js";
 import { SettingsService } from "../settings/settings.service.js";
-import type { AuctionInputDto, AuctionPatchDto, IncrementRuleInput } from "./dto.js";
+import type { AuctionDuplicateDto, AuctionInputDto, AuctionPatchDto, IncrementRuleInput } from "./dto.js";
 import { manageAuctionSelect, manageAuctionSummarySelect, ManageMapper } from "./manage.mapper.js";
 
 /** Allowed publication transitions. Anything else is a 409. */
@@ -228,6 +228,110 @@ export class ManageAuctionsService {
       });
       await this.audit.record({ actorUserId: actor.userId, houseId: house.id, action: "auction.created", targetType: "auction", targetId: row.id, requestId, metadata: { slug: row.slug } });
       return this.get(house, row.slug);
+    } catch (error) {
+      throw this.uniqueViolation(error);
+    }
+  }
+
+  /**
+   * Phase 04.7: a new DRAFT sale built from an existing one of the same house. The house chooses
+   * what is copied (details, terms, fees, lots, images). Never copied: bids, instructions,
+   * registrations, awards, results, engine/live state, publication history or schedules — the
+   * copy starts as an unpublished draft with lots in DRAFT and the engine untouched.
+   */
+  async duplicate(house: HouseContext, actor: Actor, slug: string, input: AuctionDuplicateDto, requestId: string | null): Promise<ManageAuctionDto> {
+    const src = await this.prisma.client.auction.findFirst({ where: { houseId: house.id, slug } });
+    if (!src) throw notFound("Auction");
+    const copy = input.copy ?? {};
+    if (copy.images && !copy.lots) throw invalid("copy.images", "REQUIRES_LOTS");
+    const startsAt = date(input.startsAt)!;
+    // A timed sale keeps its duration; other dates are specific to the source and are not copied.
+    const endsAt = src.endsAt ? new Date(startsAt.getTime() + (src.endsAt.getTime() - src.startsAt.getTime())) : null;
+    this.checkDates(src.format, startsAt, endsAt, null, null);
+    const d = await this.newAuctionDefaults(house);
+    const buyerPremiumBps = copy.fees ? src.buyerPremiumBps : d.buyerPremiumBps;
+    await this.assertPlatformPolicy(src.currency, buyerPremiumBps);
+    await this.assertActiveAuctionLimit(house);
+    const lots = copy.lots
+      ? await this.prisma.client.lot.findMany({ where: { auctionId: src.id, houseId: house.id }, orderBy: { sortOrder: "asc" }, include: copy.images ? { images: { orderBy: { position: "asc" } } } : undefined })
+      : [];
+    const lotLimit = await this.settings.house<number | null>(house.id, "limits.maxLotsPerAuction");
+    if (lotLimit !== null && lots.length > lotLimit) throw conflict("HOUSE_LIMIT_LOTS_PER_AUCTION", [{ field: "lots", issue: `LIMIT_${lotLimit}` }]);
+
+    const base = slugify(input.title) || `auction-${Date.now().toString(36)}`;
+    let newSlug = base;
+    for (let i = 2; await this.prisma.client.auction.findFirst({ where: { houseId: house.id, slug: newSlug }, select: { id: true } }); i++) newSlug = `${base}-${i}`;
+    try {
+      const created = await this.prisma.client.$transaction(async (tx) => {
+        const row = await tx.auction.create({
+          data: {
+            houseId: house.id,
+            slug: newSlug,
+            auctionNumber: input.auctionNumber ?? null,
+            title: input.title,
+            subtitle: copy.details ? src.subtitle : null,
+            description: copy.details ? src.description : null,
+            coverAssetId: copy.details ? src.coverAssetId : null,
+            location: copy.details ? src.location : d.location,
+            format: src.format,
+            currency: src.currency,
+            timezone: src.timezone,
+            startsAt,
+            endsAt,
+            buyerPremiumBps,
+            taxRateBps: copy.fees ? src.taxRateBps : d.taxRateBps,
+            taxBase: copy.fees ? src.taxBase : d.taxBase,
+            biddingRules: copy.fees ? ((src.biddingRules ?? []) as Prisma.InputJsonValue) : [],
+            terms: copy.terms ? src.terms : d.terms,
+            shippingInfo: copy.terms ? src.shippingInfo : d.shippingInfo,
+            collectionInfo: copy.terms ? src.collectionInfo : d.collectionInfo,
+            contactInfo: copy.terms ? src.contactInfo : d.contactInfo,
+            registrationRequired: copy.terms ? src.registrationRequired : d.registrationRequired,
+            registrationNotes: copy.terms ? src.registrationNotes : d.registrationNotes,
+            createdById: actor.userId,
+            updatedById: actor.userId,
+          },
+          select: { id: true, slug: true },
+        });
+        let order = 0;
+        for (const lot of lots) {
+          order += 10;
+          const l = await tx.lot.create({
+            data: {
+              houseId: house.id,
+              auctionId: row.id,
+              lotNumber: lot.lotNumber,
+              sortOrder: order,
+              title: lot.title,
+              subtitle: lot.subtitle,
+              description: lot.description,
+              conditionReport: lot.conditionReport,
+              provenance: lot.provenance,
+              tags: lot.tags,
+              categoryId: lot.categoryId,
+              startingPriceMinor: lot.startingPriceMinor,
+              estimateLowMinor: lot.estimateLowMinor,
+              estimateHighMinor: lot.estimateHighMinor,
+              reservePriceMinor: lot.reservePriceMinor,
+              internalNotes: lot.internalNotes,
+              externalRef: null,
+              createdById: actor.userId,
+              updatedById: actor.userId,
+            },
+            select: { id: true },
+          });
+          const images = (lot as { images?: { assetId: string | null; position: number; storageKey: string; thumbKey: string | null; width: number; height: number; altText: string | null }[] }).images ?? [];
+          if (images.length) {
+            await tx.lotImage.createMany({ data: images.map((img) => ({ houseId: house.id, lotId: l.id, assetId: img.assetId, position: img.position, storageKey: img.storageKey, thumbKey: img.thumbKey, width: img.width, height: img.height, altText: img.altText })) });
+          }
+        }
+        await this.audit.record(
+          { actorUserId: actor.userId, houseId: house.id, action: "auction.duplicated", targetType: "auction", targetId: row.id, requestId, metadata: { from: src.slug, slug: row.slug, copied: Object.keys(copy).filter((k) => copy[k as keyof typeof copy]), lots: lots.length } },
+          tx,
+        );
+        return row;
+      });
+      return this.get(house, created.slug);
     } catch (error) {
       throw this.uniqueViolation(error);
     }

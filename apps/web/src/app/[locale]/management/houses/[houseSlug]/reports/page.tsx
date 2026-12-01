@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import type { HouseReportDto } from "@find/contracts";
-import { Amount, PageHead, Panel, Stat } from "@find/ui";
+import { Amount, buttonClass, PageHead, Panel, Stat } from "@find/ui";
 import { formatMoney } from "@/i18n/format";
 import { authedGetOrNotFound } from "@/lib/api";
 import { resolveLocale } from "@/lib/page";
+import { apiPath } from "@/lib/routes";
 
 type Params = Promise<{ locale: string; houseSlug: string }>;
 
@@ -18,10 +19,22 @@ export default async function ReportsPage({ params }: { params: Params }) {
   const { houseSlug } = await params;
   const r = await authedGetOrNotFound<HouseReportDto>(`/manage/houses/${encodeURIComponent(houseSlug)}/reports`);
   const R = t.adm.reports;
+  const X = t.mg.exports;
   const n = (v: number) => <Amount>{v}</Amount>;
   return (
     <div className="f-stack" data-testid="house-reports">
       <PageHead title={R.title} subtitle={R.lead} />
+      <Panel title={X.title}>
+        <p className="f-meta">{X.lead}</p>
+        <div className="m-actions" data-testid="report-exports">
+          <a className={buttonClass({ variant: "outline", size: "sm" })} href={`${apiPath.house(houseSlug)}/exports/results.csv`} download>
+            {X.results}
+          </a>
+          <a className={buttonClass({ variant: "outline", size: "sm" })} href={`${apiPath.house(houseSlug)}/exports/registrations.csv`} download>
+            {X.registrations}
+          </a>
+        </div>
+      </Panel>
       <div className="f-stats">
         <Stat label={R.auctions} value={n(r.auctions.total)} />
         <Stat label={R.lots} value={n(r.lots.total)} />

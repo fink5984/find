@@ -194,6 +194,22 @@ export class LotListQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsIn(["true", "false"]) missingImages?: "true" | "false";
 }
 
+/** Phase 04.7: which parts of a sale are copied into its duplicate (a new DRAFT). */
+export class AuctionDuplicateCopyDto {
+  @ApiPropertyOptional({ description: "Subtitle, description, location, cover image" }) @IsOptional() @IsBoolean() details?: boolean;
+  @ApiPropertyOptional({ description: "Terms, shipping, collection, contact and registration settings" }) @IsOptional() @IsBoolean() terms?: boolean;
+  @ApiPropertyOptional({ description: "Buyer's premium, tax and bidding increments" }) @IsOptional() @IsBoolean() fees?: boolean;
+  @ApiPropertyOptional({ description: "Lots as drafts (texts, category, prices, estimates)" }) @IsOptional() @IsBoolean() lots?: boolean;
+  @ApiPropertyOptional({ description: "Lot images (requires lots)" }) @IsOptional() @IsBoolean() images?: boolean;
+}
+
+export class AuctionDuplicateDto {
+  @ApiProperty() @Transform(trim) @IsString() @MinLength(2) @MaxLength(200) title: string;
+  @ApiProperty() @IsISO8601({ strict: true }) startsAt: string;
+  @ApiPropertyOptional() @IsOptional() @Transform(emptyToNull) @IsString() @Matches(/^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/) auctionNumber?: string | null;
+  @ApiProperty({ type: AuctionDuplicateCopyDto }) @ValidateNested() @Type(() => AuctionDuplicateCopyDto) copy: AuctionDuplicateCopyDto;
+}
+
 export class BulkLotDto {
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2000) @IsUUID("all", { each: true }) lotIds: string[];
   @ApiProperty({ enum: ["set_category", "publish", "unpublish", "delete", "withdraw"] }) @IsIn(["set_category", "publish", "unpublish", "delete", "withdraw"]) action: "set_category" | "publish" | "unpublish" | "delete" | "withdraw";

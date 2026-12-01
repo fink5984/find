@@ -124,7 +124,7 @@ Migrations `20261130160000_phase03_execution_states`, `20261130160100_phase03_au
 
 All tenant rows use composite `(id, house_id)` foreign keys. CHECK constraints, partial unique indexes, append-only triggers and historical-auction guards live in the reviewed SQL. Entity-by-entity description: [AUCTION_ENGINE.md](AUCTION_ENGINE.md#database-entities).
 
-## Phase 04.6 � buyer account, notifications, inquiries, broadcast usage
+## Phase 04.6 � buyer account, notifications, inquiries, broadcast usage
 
 Migration `20261201120000_phase046_account_notifications` (additive only; no existing table or row changes).
 
@@ -137,9 +137,23 @@ Migration `20261201120000_phase046_account_notifications` (additive only; no exi
 | `notification` | In-app notification + email queue | UNIQUE (user_id, dedupe_key); index (user_id, created_at DESC), (email_status, email_next_at); CHECK email_status; FK house/auction/lot SET NULL |
 | `notification_preference` | Per-type channels (JSONB), live sounds, marketing consent | PK user_id |
 | `notification_cursor` | Durable projector positions per source | PK name |
-| `lot_inquiry` | Buyer question about a lot; answer and status | composite FK (lot_id, house_id) ? lot; CHECK status, message non-empty; index (house_id, status, created_at) |
-| `broadcast_usage_sample` | Measured provider room samples (viewers, publisher, interval) | composite FK (broadcast_id, house_id) ? broadcast_session; CHECK non-negative |
+| `lot_inquiry` | Buyer question about a lot; answer and status | composite FK (lot_id, house_id) → lot; CHECK status, message non-empty; index (house_id, status, created_at) |
+| `broadcast_usage_sample` | Measured provider room samples (viewers, publisher, interval) | composite FK (broadcast_id, house_id) → broadcast_session; CHECK non-negative |
 
-Applied: the local test database (integration and e2e runs). **Not applied to Neon**: run
-`pnpm db:migrate` when you approve it. Railway applies it on the next deploy of `main`
-(`preDeployCommand`).
+Applied: the local test database and, on 2026-12-01 with the owner's approval, the Neon development
+database (`prisma migrate deploy`).
+
+## Phase 04.7 — two-factor authentication
+
+Migration `20261202090000_phase047_two_factor` (additive only).
+
+| Change | Purpose |
+|---|---|
+| `app_user.two_factor_enabled` (boolean, default false) | Set by Better Auth after the first verified TOTP code |
+| `auth_two_factor` (id, secret, backup_codes, user_id → app_user ON DELETE CASCADE, verified, failed_verification_count, locked_until) | TOTP secret and encrypted backup codes, managed only by the Better Auth two-factor plugin; never selected by application queries |
+
+Platform setting `security.staffMfaRequired` (registry, default `false`): when on, house workspaces
+and platform administration refuse staff accounts without two-factor (`403 MFA_REQUIRED`).
+
+Applied: the local test database. **Not applied to Neon** — run `pnpm --filter @find/db migrate:deploy`
+when approved; Railway applies it on the next deploy of `main`.

@@ -14,6 +14,8 @@ const securityHeaders = [
  * destinations are fixed at build time while API_INTERNAL_URL must be configurable at runtime.
  */
 const config: NextConfig = {
+  // A second local server (visual QA) can build into its own folder without touching `.next`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
   // The design system ships TypeScript source.

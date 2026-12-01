@@ -1,7 +1,20 @@
 # Implementation status
 
-_Last updated: 2026-12-01, **Phase 04.6** in progress on branch `phase-04.6` (not pushed, not deployed). Full report: [PHASE_04_6_REPORT.md](PHASE_04_6_REPORT.md). Earlier packages follow below._
+_Last updated: 2026-12-02, **Phase 04.7** on branch `phase-04.7` (not pushed, not deployed). Full report: [PHASE_04_7_REPORT.md](PHASE_04_7_REPORT.md). Phase 04.6 is merged into `main`. Earlier packages follow below._
 
+## Phase 04.7 — product design, commercial UX, design system (summary)
+
+- **Design system:** calmer weights, tighter radii, one definition per component, rules in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+- **Results:** typography instead of coloured boxes; finished catalogues show results only; opening price and estimate on the lot page.
+- **Catalogue:** new lot card (one lot number, images whole at the catalogue's real ratio, thumbnails via `srcset`), compact toolbar and a phone filter sheet.
+- **Pages:** home, sale, lot, houses directory, house storefront, account, notifications, header.
+- **Money:** symbol-first format in every locale (`$3,200`).
+- **Functional:**
+  - sale duplication;
+  - CSV exports (catalogue/results/registrations);
+  - catalogue editor autosave with conflict handling;
+  - two-factor authentication with API-side enforcement for staff (`security.staffMfaRequired`).
+- **New migration:** `20261202090000_phase047_two_factor` (additive). Not applied to Neon yet.
 ## Phase 04.6 — consolidation, separation, account (summary)
 
 - **Two interfaces:** public site and management system have separate layouts. Management lives under `/{locale}/management`, opens in a new tab and uses the same session; it is ready for a sub-domain ([MANAGEMENT_SEPARATION.md](MANAGEMENT_SEPARATION.md)).

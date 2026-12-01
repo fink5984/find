@@ -178,8 +178,14 @@ describe.skipIf(!hasTestDb)("Phase 04.6 buyer account and notifications (Postgre
     const won = await notes(A, "LOT_WON");
     expect(won).toHaveLength(1);
     expect(won[0]!.emailStatus).toBe("PENDING");
-    const sent = await app.get(NotificationsService).deliverEmails();
-    expect(sent.sent).toBeGreaterThanOrEqual(1);
+    // The queue is shared with other suites' notifications: drain it in bounded batches (oldest first).
+    let sentTotal = 0;
+    for (let i = 0; i < 40; i++) {
+      const r = await app.get(NotificationsService).deliverEmails();
+      sentTotal += r.sent;
+      if ((await prisma.notification.findUniqueOrThrow({ where: { id: won[0]!.id } })).emailStatus !== "PENDING") break;
+    }
+    expect(sentTotal).toBeGreaterThanOrEqual(1);
     expect((await prisma.notification.findUniqueOrThrow({ where: { id: won[0]!.id } })).emailStatus).toBe("SENT");
     expect(await prisma.outboundEmail.count({ where: { toAddress: A.email.toLowerCase(), template: "notification" } })).toBeGreaterThanOrEqual(1);
     const wins = (await A.client.get("/api/v1/me/wins")).body.items;

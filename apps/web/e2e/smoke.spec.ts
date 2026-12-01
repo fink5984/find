@@ -90,7 +90,7 @@ test.describe("public marketplace smoke", () => {
     await expect(page).toHaveURL(/\/en\/houses\/beit-arava\/auctions\/highlights-2026\/lots\/4A$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-    await expect(page.getByTestId("bid-box")).toContainText("Starting price");
+    await expect(page.getByTestId("bid-box")).toContainText("Opening price");
     await expectNoHorizontalOverflow(page);
   });
 

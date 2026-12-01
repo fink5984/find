@@ -117,10 +117,17 @@ export default async function LotPage({ params }: { params: Params }) {
             <div className="f-bidbox" data-testid="bid-box" data-result={result?.state ?? "NONE"}>
               <LotPrice lot={lot} locale={locale} t={t} size="lg" />
               {/* No participation or bid controls once a sale is finished (also enforced by the API). */}
+              {/* Bidding not opened yet by the house: a disabled, explained control. Finished sales show none. */}
               {finished || result ? null : (
-                <p className="f-bidbox__hint">
-                  <Icon name="info" size={15} /> {t.lot.bidUnavailableBody}
-                </p>
+                <>
+                  <button type="button" className={buttonClass({ block: true })} disabled aria-describedby="bid-unavailable" data-testid="bid-button">
+                    <Icon name="lock" size={17} />
+                    {t.lot.bidDisabled}
+                  </button>
+                  <p className="f-bidbox__hint" id="bid-unavailable">
+                    <Icon name="info" size={15} /> <strong>{t.lot.bidUnavailableTitle}.</strong> {t.lot.bidUnavailableBody}
+                  </p>
+                </>
               )}
             </div>
           )}

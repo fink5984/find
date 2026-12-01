@@ -52,7 +52,8 @@ test.describe("auction house workflow", () => {
     // Make the house profile public.
     await owner.goto(`/he/management/houses/${houseSlug}/settings`);
     await owner.locator("#publicationStatus").selectOption("PUBLISHED");
-    await owner.getByRole("button", { name: "שמירה" }).click();
+    // The settings page has several grouped forms: save the profile form.
+    await owner.locator("form", { has: owner.locator("#publicationStatus") }).getByRole("button", { name: "שמירה" }).click();
     await expect(owner.getByText("השינויים נשמרו.")).toBeVisible();
 
     /* 3. Create the auction ----------------------------------------------- */

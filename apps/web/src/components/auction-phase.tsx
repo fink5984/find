@@ -53,7 +53,7 @@ export function AuctionPhaseBanner({ auction, locale, t, signedIn, currentLot }:
             {formatDateTime(auction.startsAt, auction.timezone, locale)} · {A.timezone(auction.timezone)}
           </span>
         ) : null}
-        {phase === "UPCOMING" ? <Countdown to={auction.startsAt} labels={{ startsIn: A.startsIn, awaiting: A.awaitingStart, days: A.days, hours: A.hours, minutes: A.minutes }} /> : null}
+        {phase === "UPCOMING" ? <Countdown to={auction.startsAt} locale={locale} /> : null}
         {phase === "PRE_BIDDING" ? <span>{A.preBidding}</span> : null}
         {phase === "PAUSED" ? <span>{A.paused}</span> : null}
         {phase === "LIVE" && currentLot ? <span>{A.currentLot(currentLot)}</span> : null}

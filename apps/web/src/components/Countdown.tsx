@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getDictionary } from "@/i18n";
+import type { Locale } from "@/i18n/config";
 
 /**
  * Time left until a scheduled start (display only — the sale opens when the auction house starts
  * it, never because this counter reached zero).
  */
-export function Countdown({ to, labels }: { to: string; labels: { startsIn: string; awaiting: string; days: (n: number) => string; hours: (n: number) => string; minutes: (n: number) => string } }) {
+export function Countdown({ to, locale }: { to: string; locale: Locale }) {
+  // Dictionaries hold functions, which cannot cross the server/client boundary: load them here.
+  const A = getDictionary(locale).cat.auction;
+  const labels = { startsIn: A.startsIn, awaiting: A.awaitingStart, days: A.days, hours: A.hours, minutes: A.minutes };
   const target = new Date(to).getTime();
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {

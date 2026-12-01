@@ -4,6 +4,7 @@ import { hasPermission, hasPlatformPermission, type HouseRole, type Permission, 
 import type { Request } from "express";
 import { forbidden, notFound, unauthenticated } from "../../common/errors.js";
 import { PrismaService } from "../../database/prisma.service.js";
+import { SettingsService } from "../settings/settings.service.js";
 import { AuthService } from "./auth.service.js";
 
 export interface Actor {
@@ -13,6 +14,8 @@ export interface Actor {
   emailVerified: boolean;
   platformRole: "USER" | "SUPER_ADMIN";
   sessionId: string;
+  /** Phase 04.7: TOTP two-factor authentication is active on the account. */
+  twoFactorEnabled: boolean;
 }
 
 /** House context resolved from the URL and the actor's membership — never from client input. */
@@ -39,7 +42,18 @@ export class SessionResolver {
   constructor(
     private readonly auth: AuthService,
     private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * Phase 04.7: when the platform requires it (security.staffMfaRequired), every management
+   * entry point — house workspaces, platform administration — refuses staff whose account has no
+   * active two-factor authentication. Enforced here, on the API, so no client can skip it.
+   */
+  async assertStaffMfa(actor: Actor): Promise<void> {
+    if (actor.twoFactorEnabled) return;
+    if (await this.settings.platform<boolean>("security.staffMfaRequired")) throw forbidden("MFA_REQUIRED");
+  }
 
   /** Resolves (once per request) the authenticated, active actor or null. */
   async resolve(req: AuthedRequest): Promise<Actor | null> {
@@ -49,10 +63,10 @@ export class SessionResolver {
     if (session) {
       const user = await this.prisma.client.user.findUnique({
         where: { id: session.user.id },
-        select: { id: true, email: true, name: true, emailVerified: true, platformRole: true, status: true },
+        select: { id: true, email: true, name: true, emailVerified: true, platformRole: true, status: true, twoFactorEnabled: true },
       });
       if (user && user.status === "ACTIVE") {
-        actor = { userId: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified, platformRole: user.platformRole, sessionId: session.session.id };
+        actor = { userId: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified, platformRole: user.platformRole, sessionId: session.session.id, twoFactorEnabled: user.twoFactorEnabled === true };
       }
     }
     req.actor = actor;
@@ -81,6 +95,7 @@ export class SuperAdminGuard implements CanActivate {
     const actor = await this.sessions.resolve(context.switchToHttp().getRequest<AuthedRequest>());
     if (!actor) throw unauthenticated();
     if (actor.platformRole !== "SUPER_ADMIN") throw forbidden();
+    await this.sessions.assertStaffMfa(actor);
     return true;
   }
 }
@@ -107,6 +122,7 @@ export class PlatformPermissionGuard implements CanActivate {
     const actor = await this.sessions.resolve(context.switchToHttp().getRequest<AuthedRequest>());
     if (!actor) throw unauthenticated();
     if (!hasPlatformPermission(actor.platformRole, permission)) throw forbidden();
+    await this.sessions.assertStaffMfa(actor);
     return true;
   }
 }
@@ -145,6 +161,7 @@ export class HouseAccessGuard implements CanActivate {
     if (!membership) throw notFound("House");
     if (!hasPermission(membership.role, permission)) throw forbidden();
     if (membership.house.status === "SUSPENDED" && !READ_ONLY_PERMISSIONS.has(permission)) throw forbidden("HOUSE_SUSPENDED");
+    await this.sessions.assertStaffMfa(actor);
 
     req.house = { ...membership.house, role: membership.role, membershipId: membership.id };
     return true;

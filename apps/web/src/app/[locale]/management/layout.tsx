@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { buttonClass, EmptyState } from "@find/ui";
 import { ManagementHeader, type WorkspaceOption } from "@/components/management/ManagementHeader";
 import { resolveLocale } from "@/lib/page";
-import { mgmt, ws } from "@/lib/routes";
+import { accountRoutes, mgmt, ws } from "@/lib/routes";
 import { hasManagementAccess, requireMe } from "@/lib/session";
 import { publicUrl } from "@/lib/urls";
 
@@ -44,7 +45,23 @@ export default async function ManagementLayout({ children, params }: { children:
         alertsHref={`${mgmt.root(locale)}?tab=tasks`}
       />
       <main id="m-main" className="m-main" tabIndex={-1}>
-        {children}
+        {/* Phase 04.7: the API refuses management calls without two-factor when required; the shell explains why. */}
+        {me.mfaRequired && !me.twoFactorEnabled ? (
+          <div className="m-page" data-testid="mfa-required">
+            <EmptyState
+              title={t.mfa.managementTitle}
+              actions={
+                <a className={buttonClass()} href={publicUrl(`${accountRoutes.settings(locale)}#mfa-title`)}>
+                  {t.mfa.managementAction}
+                </a>
+              }
+            >
+              {t.mfa.managementBody}
+            </EmptyState>
+          </div>
+        ) : (
+          children
+        )}
       </main>
     </div>
   );

@@ -174,6 +174,8 @@ export const SETTINGS: readonly SettingDefinition[] = [
   { key: "catalog.defaultPageSize", scope: "PLATFORM", group: "localisation", type: { kind: "int", min: 12, max: 96, unit: "items" }, default: 24, edit: P("platform.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
   /* ---------------- Platform: access ---------------- */
   { key: "registration.open", scope: "PLATFORM", group: "access", type: { kind: "boolean" }, default: true, edit: P("platform.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
+  /** Phase 04.7: staff (house members and platform administrators) must use two-factor authentication to enter management. */
+  { key: "security.staffMfaRequired", scope: "PLATFORM", group: "access", type: { kind: "boolean" }, default: false, edit: P("platform.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
   /* ---------------- Platform: legal ---------------- */
   { key: "legal.termsUrl", scope: "PLATFORM", group: "legal", type: { kind: "text", maxLength: 300, nullable: true, format: "urlOrPath" }, default: null, edit: P("platform.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },
   { key: "legal.privacyUrl", scope: "PLATFORM", group: "legal", type: { kind: "text", maxLength: 300, nullable: true, format: "urlOrPath" }, default: null, edit: P("platform.settings"), application: "IMMEDIATE", restartRequired: false, audit: "VALUES" },

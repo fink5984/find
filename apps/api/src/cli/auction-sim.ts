@@ -132,7 +132,7 @@ async function setup(ctx: Ctx, opts: { lots: number; bidders: number; format: "L
   const state: SimState = { houseId: house.id, auctionId: auction.id, operatorId, lots, bidders };
   const aref = { houseId: house.id, auctionId: auction.id };
   if (opts.advance === "AT_OPEN") {
-    const actor = { userId: operatorId, email: "", name: "", emailVerified: true, platformRole: "USER" as const, sessionId: "sim" };
+    const actor = { userId: operatorId, email: "", name: "", emailVerified: true, platformRole: "USER" as const, sessionId: "sim" , twoFactorEnabled: false};
     await ctx.rules.putRules({ id: house.id, slug: `sim-${tag}`, name: "", status: "ACTIVE", role: "OWNER", membershipId: "" }, actor, auction.id, { advanceResolution: "AT_OPEN", reason: "simulation" }, null);
   }
   if (opts.start) {

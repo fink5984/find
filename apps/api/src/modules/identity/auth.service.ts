@@ -5,6 +5,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
+import { twoFactor } from "better-auth/plugins";
 import type { IncomingHttpHeaders } from "node:http";
 import { JsonLogger } from "../../common/logger.js";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config.js";
@@ -12,6 +13,11 @@ import { PrismaService } from "../../database/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import { mailTemplates, MailService } from "../mail/mail.service.js";
 import { SettingsService } from "../settings/settings.service.js";
+
+interface AuthInstance {
+  api: { getSession(input: { headers: Headers }): Promise<{ user: { id: string }; session: { id: string } } | null> };
+  $context: Promise<{ password: { hash(password: string): Promise<string>; verify(input: { hash: string; password: string }): Promise<boolean> } }>;
+}
 
 /** Per-account brute-force protection (independent of IP-based rate limiting). */
 export const LOGIN_THROTTLE = { maxFailures: 8, windowMs: 15 * 60_000, lockMs: 15 * 60_000 } as const;
@@ -28,7 +34,9 @@ export function emailHash(email: string): string {
  */
 @Injectable()
 export class AuthService {
-  readonly auth;
+  // Explicit structural type of what this service uses: the full inferred type (with the two-factor
+  // plugin) references zod internals that TypeScript cannot emit in declarations.
+  readonly auth: AuthInstance;
   readonly handler;
 
   constructor(
@@ -40,7 +48,7 @@ export class AuthService {
     private readonly settings: SettingsService,
   ) {
     const db = prisma.client;
-    this.auth = betterAuth({
+    const instance = betterAuth({
       appName: BRAND.name,
       baseURL: config.publicWebUrl,
       basePath: "/api/auth",
@@ -69,6 +77,11 @@ export class AuthService {
         },
       },
       user: { deleteUser: { enabled: false }, changeEmail: { enabled: false } },
+      // Phase 04.7: TOTP two-factor authentication (RFC 6238) with single-use backup codes for
+      // recovery. Enabling requires the current password and a first valid code; sign-in of an
+      // enrolled account completes only after a code is verified. Enforcement for staff is in the
+      // API guards (security.staffMfaRequired).
+      plugins: [twoFactor({ issuer: BRAND.name, backupCodeOptions: { amount: 10, length: 10 } })],
       session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60, freshAge: 15 * 60 },
       rateLimit: {
         enabled: config.rateLimitEnabled,
@@ -82,6 +95,10 @@ export class AuthService {
           "/forget-password": { window: 300, max: 5 },
           "/send-verification-email": { window: 300, max: 5 },
           "/change-password": { window: 60, max: 10 },
+          "/two-factor/verify-totp": { window: 60, max: 10 },
+          "/two-factor/verify-backup-code": { window: 60, max: 10 },
+          "/two-factor/enable": { window: 60, max: 10 },
+          "/two-factor/disable": { window: 60, max: 10 },
         },
       },
       advanced: {
@@ -137,7 +154,8 @@ export class AuthService {
         }),
       },
     });
-    this.handler = toNodeHandler(this.auth);
+    this.auth = instance as unknown as AuthInstance;
+    this.handler = toNodeHandler(instance);
   }
 
   /** Resolves the session from request headers (cookie). Null when absent/expired/revoked. */
@@ -194,6 +212,11 @@ export class AuthService {
       "/revoke-session": "auth.session_revoked",
       "/revoke-other-sessions": "auth.sessions_revoked",
       "/revoke-sessions": "auth.sessions_revoked",
+      "/two-factor/enable": "auth.two_factor_enrolment_started",
+      "/two-factor/verify-totp": "auth.two_factor_verified",
+      "/two-factor/verify-backup-code": "auth.two_factor_backup_code_used",
+      "/two-factor/disable": "auth.two_factor_disabled",
+      "/two-factor/generate-backup-codes": "auth.two_factor_backup_codes_regenerated",
     };
     const action = actions[path];
     if (action) await this.audit.record({ actorUserId: userId, action, targetType: "user", targetId: userId, requestId });

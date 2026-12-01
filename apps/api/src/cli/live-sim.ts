@@ -98,7 +98,7 @@ async function main(): Promise<void> {
   const phone = await Promise.all(Array.from({ length: 2 }, (_, i) => mkUser(`phone${i}`)));
   const ctx = (userId: string, role: HouseRole): { house: HouseContext; actor: Actor } => ({
     house: { id: house.id, slug: houseSlug, name: "Simulation Live House", status: "ACTIVE", role, membershipId: userId },
-    actor: { userId, email: `${userId}@sim.example`, name: "sim", emailVerified: true, platformRole: "USER", sessionId: "sim" },
+    actor: { userId, email: `${userId}@sim.example`, name: "sim", emailVerified: true, platformRole: "USER", sessionId: "sim" , twoFactorEnabled: false},
   });
 
   const auctionId = uuidv7();

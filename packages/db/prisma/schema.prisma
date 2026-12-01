@@ -198,21 +198,23 @@ enum EmailStatus {
  */
 
 model User {
-  id              String       @id @db.Uuid
-  name            String       @db.VarChar(120)
-  email           String       @unique @db.VarChar(254)
-  emailVerified   Boolean      @default(false) @map("email_verified")
-  image           String?      @db.VarChar(500)
+  id               String       @id @db.Uuid
+  name             String       @db.VarChar(120)
+  email            String       @unique @db.VarChar(254)
+  emailVerified    Boolean      @default(false) @map("email_verified")
+  image            String?      @db.VarChar(500)
   /// Never settable through sign-up or profile endpoints.
-  platformRole    PlatformRole @default(USER) @map("platform_role")
-  status          UserStatus   @default(ACTIVE)
-  deactivatedAt   DateTime?    @map("deactivated_at") @db.Timestamptz(3)
+  platformRole     PlatformRole @default(USER) @map("platform_role")
+  status           UserStatus   @default(ACTIVE)
+  deactivatedAt    DateTime?    @map("deactivated_at") @db.Timestamptz(3)
   /// Phase 04.5: administrative suspension (reason is staff-only, never public).
-  suspendedAt     DateTime?    @map("suspended_at") @db.Timestamptz(3)
-  suspendedReason String?      @map("suspended_reason") @db.VarChar(500)
-  preferredLocale String?      @map("preferred_locale") @db.VarChar(5)
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  suspendedAt      DateTime?    @map("suspended_at") @db.Timestamptz(3)
+  suspendedReason  String?      @map("suspended_reason") @db.VarChar(500)
+  preferredLocale  String?      @map("preferred_locale") @db.VarChar(5)
+  /// Phase 04.7: TOTP two-factor authentication (Better Auth two-factor plugin).
+  twoFactorEnabled Boolean?     @default(false) @map("two_factor_enabled")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions      Session[]
   accounts      Account[]
@@ -231,14 +233,15 @@ model User {
   livePaddles          LivePaddle[]
   livePhoneAssignments LivePhoneAssignment[]
 
-  favoriteLots       FavoriteLot[]
-  houseFollows       HouseFollow[]
-  auctionReminders   AuctionReminder[]
-  savedSearches      SavedSearch[]
-  notifications      Notification[]
-  notificationPrefs  NotificationPreference?
-  lotInquiries       LotInquiry[]       @relation("InquiryAsker")
-  answeredInquiries  LotInquiry[]       @relation("InquiryAnswerer")
+  favoriteLots      FavoriteLot[]
+  houseFollows      HouseFollow[]
+  auctionReminders  AuctionReminder[]
+  savedSearches     SavedSearch[]
+  notifications     Notification[]
+  notificationPrefs NotificationPreference?
+  lotInquiries      LotInquiry[]            @relation("InquiryAsker")
+  answeredInquiries LotInquiry[]            @relation("InquiryAnswerer")
+  twoFactors        TwoFactor[]
 
   @@map("app_user")
 }
@@ -293,6 +296,24 @@ model Verification {
 
   @@index([identifier])
   @@map("auth_verification")
+}
+
+/// Phase 04.7: TOTP secret and hashed/encrypted backup codes (managed by Better Auth only;
+/// never selected by application queries).
+model TwoFactor {
+  id                      String    @id @db.Uuid
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  userId                  String    @map("user_id") @db.Uuid
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([secret])
+  @@index([userId])
+  @@map("auth_two_factor")
 }
 
 /// Rate-limit counters for auth endpoints (shared across API instances).
@@ -1973,9 +1994,15 @@ model LiveSessionEvent {
   @@map("live_session_event")
 }
 
-/* ================================================================== */
-/* Phase 04.6 — buyer account, notifications, inquiries, usage         */
-/* ================================================================== */
+/**
+ * ==================================================================
+ */
+/**
+ * Phase 04.6 — buyer account, notifications, inquiries, usage
+ */
+/**
+ * ==================================================================
+ */
 
 /// A buyer's favourite lot (synchronised across devices). One row per (user, lot).
 model FavoriteLot {
@@ -2047,20 +2074,20 @@ model SavedSearch {
  * email_status: NONE (not requested) | PENDING | SENT | FAILED | SKIPPED.
  */
 model Notification {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  userId         String    @map("user_id") @db.Uuid
-  type           String    @db.VarChar(40)
-  data           Json      @default("{}")
-  houseId        String?   @map("house_id") @db.Uuid
-  auctionId      String?   @map("auction_id") @db.Uuid
-  lotId          String?   @map("lot_id") @db.Uuid
-  dedupeKey      String    @map("dedupe_key") @db.VarChar(200)
-  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
-  emailStatus    String    @default("NONE") @map("email_status") @db.VarChar(10)
-  emailAttempts  Int       @default(0) @map("email_attempts") @db.SmallInt
-  emailNextAt    DateTime? @map("email_next_at") @db.Timestamptz(3)
-  emailError     String?   @map("email_error") @db.VarChar(300)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  type          String    @db.VarChar(40)
+  data          Json      @default("{}")
+  houseId       String?   @map("house_id") @db.Uuid
+  auctionId     String?   @map("auction_id") @db.Uuid
+  lotId         String?   @map("lot_id") @db.Uuid
+  dedupeKey     String    @map("dedupe_key") @db.VarChar(200)
+  readAt        DateTime? @map("read_at") @db.Timestamptz(3)
+  emailStatus   String    @default("NONE") @map("email_status") @db.VarChar(10)
+  emailAttempts Int       @default(0) @map("email_attempts") @db.SmallInt
+  emailNextAt   DateTime? @map("email_next_at") @db.Timestamptz(3)
+  emailError    String?   @map("email_error") @db.VarChar(300)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   house   AuctionHouse? @relation(fields: [houseId], references: [id], onDelete: SetNull)

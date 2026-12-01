@@ -62,6 +62,10 @@ export interface MeDto {
   preferredLocale: string | null;
   createdAt: string;
   memberships: MembershipSummaryDto[];
+  /** Phase 04.7: TOTP two-factor authentication is active on the account. */
+  twoFactorEnabled?: boolean;
+  /** Phase 04.7: this account must enrol in two-factor authentication before using management. */
+  mfaRequired?: boolean;
 }
 
 export interface MyRegistrationDto {

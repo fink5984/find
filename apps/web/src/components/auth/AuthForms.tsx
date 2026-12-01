@@ -38,16 +38,52 @@ function useSubmit() {
 
 export function LoginForm({ locale, next, notice }: { locale: Locale; next?: string; notice?: string }) {
   const t = getDictionary(locale);
+  const M = t.mfa;
   const { busy, error, run } = useSubmit();
+  // Phase 04.7: an account with two-factor authentication completes sign-in with a code from its
+  // authenticator app (or a single-use backup code). No session exists until the code is verified.
+  const [step, setStep] = useState<"password" | "code">("password");
+  const [useBackup, setUseBackup] = useState(false);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     void run(async () => {
-      await api.post("/api/auth/sign-in/email", { email: String(form.get("email")), password: String(form.get("password")), callbackURL: `/${locale}/account?verified=1` });
+      const res = await api.post<{ twoFactorRedirect?: boolean }>("/api/auth/sign-in/email", { email: String(form.get("email")), password: String(form.get("password")), callbackURL: `/${locale}/account?verified=1` });
+      if (res?.twoFactorRedirect) {
+        setStep("code");
+        return;
+      }
       // Full navigation so the server-rendered header picks up the new session.
       hardNavigate(safeNext(next, locale));
     }, t.codes);
   };
+  const onCode = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const code = String(new FormData(e.currentTarget).get("code") ?? "").replace(/\s+/g, "");
+    void run(async () => {
+      await api.post(useBackup ? "/api/auth/two-factor/verify-backup-code" : "/api/auth/two-factor/verify-totp", { code });
+      hardNavigate(safeNext(next, locale));
+    }, t.codes);
+  };
+  if (step === "code") {
+    return (
+      <form className="f-form" onSubmit={onCode} data-testid="mfa-form">
+        <p className="f-meta">{useBackup ? M.backupLead : M.codeLead}</p>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        <Field id="code" label={useBackup ? M.backupCode : M.code} required>
+          <input id="code" name="code" className="f-input f-input--ltr" autoComplete="one-time-code" inputMode={useBackup ? "text" : "numeric"} required maxLength={useBackup ? 24 : 6} autoFocus />
+        </Field>
+        <Button type="submit" block disabled={busy}>
+          {busy ? t.auth.working : M.verify}
+        </Button>
+        <p className="f-auth__alt">
+          <button type="button" className="f-textbtn" onClick={() => setUseBackup((v) => !v)}>
+            {useBackup ? M.useApp : M.useBackup}
+          </button>
+        </p>
+      </form>
+    );
+  }
   return (
     <form className="f-form" onSubmit={onSubmit} noValidate={false} data-testid="login-form">
       {notice ? <Notice tone="success">{notice}</Notice> : null}
@@ -67,7 +103,6 @@ export function LoginForm({ locale, next, notice }: { locale: Locale; next?: str
     </form>
   );
 }
-
 export function RegisterForm({ locale, next, defaultEmail }: { locale: Locale; next?: string; defaultEmail?: string }) {
   const t = getDictionary(locale);
   const { busy, error, run } = useSubmit();

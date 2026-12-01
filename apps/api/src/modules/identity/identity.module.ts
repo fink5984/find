@@ -6,6 +6,7 @@ import { conflict, invalid } from "../../common/errors.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { lockBidderExclusive } from "../auction-engine/infrastructure/engine.repository.js";
 import { AuditService } from "../audit/audit.service.js";
+import { SettingsService } from "../settings/settings.service.js";
 import { AuthService } from "./auth.service.js";
 import { type Actor, AuthGuard, CurrentActor, HouseAccessGuard, PlatformPermissionGuard, RequestId, SessionResolver, SuperAdminGuard } from "./guards.js";
 
@@ -39,6 +40,7 @@ export class MeController {
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   @Get()
@@ -55,6 +57,7 @@ export class MeController {
         platformRole: true,
         preferredLocale: true,
         createdAt: true,
+        twoFactorEnabled: true,
         memberships: {
           where: { status: "ACTIVE" },
           orderBy: { createdAt: "asc" },
@@ -72,6 +75,9 @@ export class MeController {
       preferredLocale: user.preferredLocale,
       createdAt: user.createdAt.toISOString(),
       memberships: user.memberships.map((m) => ({ house: m.house, role: m.role, permissions: [...ROLE_PERMISSIONS[m.role]] })),
+      twoFactorEnabled: user.twoFactorEnabled === true,
+      // Staff accounts must enrol before entering management when the platform requires it.
+      mfaRequired: (user.memberships.length > 0 || user.platformRole === "SUPER_ADMIN") && (await this.settings.platform<boolean>("security.staffMfaRequired")),
     };
   }
 

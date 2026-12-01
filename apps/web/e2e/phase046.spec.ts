@@ -120,7 +120,7 @@ test.describe("Phase 04.6 — catalogue and results", () => {
     expect(fit).toBe("contain");
     await expectNoHorizontalOverflow(page);
     await page.locator("#cat-q").fill("1");
-    await page.getByTestId("catalog-filters").getByRole("button").first().click();
+    await page.locator("#cat-q").press("Enter");
     await expect(page).toHaveURL(/q=1/);
     await expect(page.getByTestId("result-count")).toBeVisible();
     await page.goto(LOT);
@@ -137,10 +137,17 @@ test.describe("Phase 04.6 — catalogue and results", () => {
     await expect(page.getByTestId("countdown")).toHaveCount(0);
     await expect(page.getByTestId("enter-live-room")).toHaveCount(0);
     const cards = page.getByTestId("lot-card");
-    await expect(cards.filter({ has: page.locator('[data-result="sold"]') }).first()).toContainText("נמכר — המחיר לא פורסם");
+    const soldNoPrice = cards.filter({ has: page.locator('[data-result="sold"]') }).first();
+    await expect(soldNoPrice).toContainText("נמכר");
+    await expect(soldNoPrice).toContainText("המחיר לא פורסם");
+    await expect(soldNoPrice.locator(".f-result__amount")).toHaveCount(0);
     await expect(cards.filter({ has: page.locator('[data-result="unsold"]') }).first()).toContainText("לא נמכר");
-    // The opening price is only ever shown as history, labelled as such.
-    for (const card of await cards.all()) await expect(card).not.toContainText("מחיר פטיש: ");
+    // Phase 04.7: a finished catalogue shows results only — the opening price and estimate are
+    // history on the lot page, never repeated on the cards.
+    for (const card of await cards.all()) {
+      await expect(card).not.toContainText("מחיר פתיחה");
+      await expect(card).not.toContainText("הערכה");
+    }
     await page.goto(`${PAST}/lots/3`);
     await expect(page.getByTestId("bid-box")).toHaveAttribute("data-result", "UNSOLD");
     await expect(page.getByTestId("bid-box")).toContainText("לא נמכר");

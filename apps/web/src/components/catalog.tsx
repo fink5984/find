@@ -3,6 +3,7 @@
  * All copy comes from the dictionary; all formatting from i18n/format.
  */
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { AuctionPhase, AuctionSummaryDto, LotStatus, LotSummaryDto, PublicAuctionStatus } from "@find/contracts";
 import { AuctionCard, AuctionRow, Badge, EmptyState, LotCard, Pagination, type BadgeTone } from "@find/ui";
 import type { Dictionary } from "@/i18n";
@@ -30,6 +31,22 @@ export function LotStatusBadge({ status, t }: { status: LotStatus; t: Dictionary
 
 export type LotView = "grid" | "list";
 
+/**
+ * Frame ratio for a grid of lot cards: the median width/height of its photographs, clamped
+ * between 4:5 and 2:1. A catalogue of wide house collages gets wide frames, a catalogue of book
+ * covers gets tall ones, and every card in a row stays aligned without large empty bands.
+ */
+export function gridRatio(lots: Pick<LotSummaryDto, "primaryImage">[]): number {
+  const ratios = lots
+    .map((l) => (l.primaryImage?.width && l.primaryImage.height ? l.primaryImage.width / l.primaryImage.height : null))
+    .filter((r): r is number => r !== null)
+    .sort((a, b) => a - b);
+  if (!ratios.length) return 4 / 3;
+  const mid = Math.floor(ratios.length / 2);
+  const median = ratios.length % 2 ? ratios[mid]! : (ratios[mid - 1]! + ratios[mid]!) / 2;
+  return Math.min(2, Math.max(0.8, median));
+}
+
 export function LotGrid({
   lots,
   locale,
@@ -38,7 +55,10 @@ export function LotGrid({
   showAuctionDate = true,
   view = "grid",
   favorites = true,
+  rail = false,
 }: {
+  /** Home-page selection: four columns on desktop, a horizontal rail on phones. */
+  rail?: boolean;
   lots: LotSummaryDto[];
   locale: Locale;
   t: Dictionary;
@@ -47,9 +67,10 @@ export function LotGrid({
   view?: LotView;
   favorites?: boolean;
 }) {
+  const list = view === "list";
   return (
-    <ul className={view === "list" ? "f-lots f-lots--list" : "f-lots"} data-testid="lot-grid" data-view={view}>
-      {lots.map((lot) => {
+    <ul className={list ? "f-lots f-lots--list" : rail ? "f-lots f-lots--rail" : "f-lots"} data-testid="lot-grid" data-view={view} style={{ "--f-lot-ratio": gridRatio(lots).toFixed(3) } as CSSProperties}>
+      {lots.map((lot, i) => {
         const live = !resultOf(lot) && (lot.auction.phase === "LIVE" || (!lot.auction.phase && lot.auction.status === "OPEN"));
         const badge = LOT_TONE[lot.status] ? <LotStatusBadge status={lot.status} t={t} /> : live ? <AuctionStatusBadge status="OPEN" phase="LIVE" t={t} /> : null;
         return (
@@ -58,16 +79,13 @@ export function LotGrid({
               href={routes.lot(locale, lot.house.slug, lot.auction.slug, lot.lotNumber)}
               title={lot.title}
               image={lot.primaryImage}
-              lotNumber={<bdi>{lot.lotNumber}</bdi>}
-              kicker={
-                <>
-                  {lot.category ? `${lot.category.name[locale]} · ` : ""}
-                  {t.common.lot(lot.lotNumber)}
-                </>
-              }
+              lotLabel={t.common.lot(lot.lotNumber)}
+              kicker={lot.category ? lot.category.name[locale] : undefined}
               kickerEnd={showAuctionDate ? formatDate(lot.auction.startsAt, lot.auction.timezone, locale) : undefined}
               badge={badge}
-              outcome={<LotPrice lot={lot} locale={locale} t={t} />}
+              sizes={list ? "(max-width: 600px) 96px, 140px" : undefined}
+              priority={i < 2 && !list}
+              outcome={<LotPrice lot={lot} locale={locale} t={t} variant={list ? "list" : "card"} />}
               favorite={favorites ? <FavoriteButton lot={{ houseSlug: lot.house.slug, auctionSlug: lot.auction.slug, lotNumber: lot.lotNumber }} locale={locale} /> : undefined}
               emptyImageLabel={t.common.noImage}
               linkAs={Link}
@@ -117,7 +135,7 @@ export function AuctionRows({ auctions, locale, t }: { auctions: AuctionSummaryD
             title={a.title}
             houseName={a.house.name}
             image={a.coverImage}
-            when={a.phase ? `${t.cat.phase[a.phase]} · ${auctionWhen(a, locale)}` : auctionWhen(a, locale)}
+            when={a.phase ? `${t.cat.phase[a.phase]} ֲ· ${auctionWhen(a, locale)}` : auctionWhen(a, locale)}
             meta={[t.common.lotsCount(a.lotCount)]}
             emptyImageLabel={t.common.noImage}
             linkAs={Link}

@@ -9,9 +9,16 @@ describe("formatMoney", () => {
   it("formats exact minor units with locale conventions", () => {
     expect(formatMoney({ amountMinor: "120000", currency: "USD" }, "en")).toBe("$1,200");
     expect(formatMoney({ amountMinor: "120050", currency: "USD" }, "en")).toBe("$1,200.50");
-    const ils = formatMoney({ amountMinor: "120000", currency: "ILS" }, "he");
-    expect(ils).toContain("1,200");
-    expect(ils).toContain("₪");
+    expect(formatMoney({ amountMinor: "120000", currency: "ILS" }, "he")).toBe("₪1,200");
+  });
+
+  it("leads with the currency symbol in every locale (Phase 04.7)", () => {
+    expect(formatMoney({ amountMinor: "50000", currency: "USD" }, "he")).toBe("$500");
+    expect(formatMoney({ amountMinor: "2500000", currency: "USD" }, "he")).toBe("$25,000");
+    expect(formatMoney({ amountMinor: "98000", currency: "EUR" }, "en")).toBe("€980");
+    expect(formatMoney({ amountMinor: "120000", currency: "CHF" }, "he")).toBe("CHF 1,200");
+    expect(formatMoney({ amountMinor: "1500", currency: "JPY" }, "en")).toBe("¥1,500");
+    expect(formatMoney({ amountMinor: "-50000", currency: "USD" }, "en")).toBe("-$500");
   });
 
   it("emits no bidi control marks (amounts are rendered in an LTR isolate)", () => {
@@ -26,7 +33,9 @@ describe("formatMoney", () => {
   });
 
   it("formats estimate ranges", () => {
-    expect(formatEstimate({ amountMinor: "150000", currency: "USD" }, { amountMinor: "200000", currency: "USD" }, "en")).toMatch(/^\$1,500\s?–\s?\$?2,000$/);
+    expect(formatEstimate({ amountMinor: "150000", currency: "USD" }, { amountMinor: "200000", currency: "USD" }, "en")).toBe("$1,500–2,000");
+    expect(formatEstimate({ amountMinor: "600000", currency: "ILS" }, { amountMinor: "800000", currency: "ILS" }, "he")).toBe("₪6,000–8,000");
+    expect(formatEstimate({ amountMinor: "150000", currency: "USD" }, null, "en")).toBe("$1,500");
     expect(formatEstimate(null, null, "en")).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon } from "./icons";
 import { type LinkAs } from "./primitives";
@@ -31,6 +31,25 @@ export interface ImageInfo {
   width: number;
   height: number;
   alt: string;
+  /** Small derivative (ג‰₪ 480px on the long side), when the media pipeline produced one. */
+  thumbnailUrl?: string | null;
+}
+
+/** Thumbnail width for an image whose long side is scaled to 480px (see the media pipeline). */
+const THUMB_MAX = 480;
+
+export function imageSrcSet(image: ImageInfo): string | undefined {
+  if (!image.thumbnailUrl || !image.width || !image.height) return undefined;
+  const long = Math.max(image.width, image.height);
+  if (long <= THUMB_MAX) return undefined;
+  const thumbW = Math.round((image.width * THUMB_MAX) / long);
+  return `${image.thumbnailUrl} ${thumbW}w, ${image.url} ${image.width}w`;
+}
+
+/** Width / height, clamped to a sensible frame range (very wide collages and tall documents). */
+export function frameRatio(image: Pick<ImageInfo, "width" | "height"> | null, min = 0.8, max = 2): number | null {
+  if (!image?.width || !image.height) return null;
+  return Math.min(max, Math.max(min, image.width / image.height));
 }
 
 export interface ArtProps {
@@ -41,22 +60,25 @@ export interface ArtProps {
   priority?: boolean;
   /** Override alt (e.g. "" when the image is decorative next to a text link). */
   alt?: string;
+  /** Rendered widths, so the browser picks the thumbnail when it is enough. */
   sizes?: string;
 }
 
 export function Art({ image, emptyLabel, className, priority, alt, sizes }: ArtProps) {
+  const srcSet = image ? imageSrcSet(image) : undefined;
   return (
     <div className={cx("f-art", !image && "f-art--empty", className)}>
       {image ? (
         <img
           src={image.url}
+          srcSet={srcSet}
+          sizes={srcSet ? sizes : undefined}
           width={image.width}
           height={image.height}
           alt={alt ?? image.alt}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
           fetchPriority={priority ? "high" : undefined}
-          sizes={sizes}
         />
       ) : (
         <span>{emptyLabel}</span>
@@ -73,106 +95,111 @@ export interface LotCardProps {
   href: string;
   title: string;
   image: ImageInfo | null;
-  /** e.g. "Art & Design · Lot 24A" */
-  kicker: ReactNode;
-  /** Right side of the kicker line, e.g. auction date. */
+  /** The lot number, shown once (start of the kicker line), e.g. "Lot 24A". */
+  lotLabel: ReactNode;
+  /** Rest of the kicker line, e.g. the category. */
+  kicker?: ReactNode;
+  /** End of the kicker line, e.g. the auction date. */
   kickerEnd?: ReactNode;
+  /** Only for in-progress states (live, closing); final results belong to `outcome`. */
   badge?: ReactNode;
-  priceLabel?: ReactNode;
-  price?: ReactNode;
-  priceNote?: ReactNode;
-  /**
-   * Phase 04.6: the whole price/result area (e.g. a prominent "Sold — hammer price" block). When
-   * given it replaces priceLabel/price/priceNote.
-   */
+  /** Price or sale result (see SaleResult / PriceLine). */
   outcome?: ReactNode;
-  /** Phase 04.6: a control layered above the card link (e.g. the favourite toggle). */
+  /** A control layered above the card link (the favourite toggle). */
   favorite?: ReactNode;
-  /** Prominent lot number shown on the image corner. */
-  lotNumber?: ReactNode;
   emptyImageLabel: string;
   linkAs?: LinkAs;
   headingLevel?: "h2" | "h3";
+  /** Rendered widths of the image (picks the thumbnail on desktop grids). */
+  sizes?: string;
+  priority?: boolean;
 }
 
 /**
- * Whole card is clickable through the title link (single tab stop); the favourite toggle sits
- * above the link layer, so there is no nested interactive element. Images keep their own aspect
- * ratio inside the frame (never cropped: documents, books and artworks stay whole).
+ * Phase 04.7 lot card: image ג†’ lot number ֲ· category ג†’ title ג†’ price/result ג†’ favourite.
+ * The whole card is clickable through the title link (single tab stop); the favourite toggle sits
+ * above the link layer, so there is no nested interactive element. The image is never cropped:
+ * the frame takes the grid's dominant ratio (--f-lot-ratio, set by the grid) on wide screens and
+ * the photo's own ratio (--f-img-ratio) in the one-column phone layout. Long titles are clamped
+ * visually; the full title stays in the link (and its title attribute).
  */
 export function LotCard({
   href,
   title,
   image,
+  lotLabel,
   kicker,
   kickerEnd,
   badge,
-  priceLabel,
-  price,
-  priceNote,
   outcome,
   favorite,
-  lotNumber,
   emptyImageLabel,
   linkAs: LinkEl = "a",
   headingLevel: H = "h3",
+  sizes = "(max-width: 600px) 94vw, (max-width: 1100px) 45vw, 300px",
+  priority,
 }: LotCardProps) {
+  const ratio = frameRatio(image);
   return (
-    <article className="f-lotcard">
+    <article className="f-lotcard" style={ratio ? ({ "--f-img-ratio": ratio.toFixed(3) } as CSSProperties) : undefined}>
       <div className="f-lotcard__media">
-        <Art image={image} emptyLabel={emptyImageLabel} alt="" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" />
-        {lotNumber ? <span className="f-lotcard__number">{lotNumber}</span> : null}
+        <Art image={image} emptyLabel={emptyImageLabel} alt="" sizes={sizes} priority={priority} />
+        {badge ? <div className="f-lotcard__badge">{badge}</div> : null}
       </div>
-      {badge ? <div className="f-lotcard__badge">{badge}</div> : null}
       {favorite ? <div className="f-lotcard__fav">{favorite}</div> : null}
       <div className="f-lotcard__meta">
         <div className="f-lotcard__kicker">
-          <span>{kicker}</span>
-          {kickerEnd ? <span>{kickerEnd}</span> : null}
+          <span className="f-lotcard__no">{lotLabel}</span>
+          {kicker ? <span className="f-lotcard__cat">{kicker}</span> : null}
+          {kickerEnd ? <span className="f-lotcard__end">{kickerEnd}</span> : null}
         </div>
-        <H className="f-lotcard__title">
-          <LinkEl href={href}>{title}</LinkEl>
+        <H className="f-lotcard__title" dir="auto">
+          <LinkEl href={href} title={title}>
+            {title}
+          </LinkEl>
         </H>
-        {outcome ?? (
-          <div className="f-price-line">
-            <div>
-              <small className="f-price__label">{priceLabel}</small>
-              <strong className="f-price__amount">{price}</strong>
-              {priceNote ? <small className="f-price__note">{priceNote}</small> : null}
-            </div>
-          </div>
-        )}
       </div>
+      {outcome ? <div className="f-lotcard__price">{outcome}</div> : null}
     </article>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Sale result (Phase 04.6)                                            */
+/* Price line and sale result (Phase 04.7)                             */
 /* ------------------------------------------------------------------ */
+
+export type PriceVariant = "card" | "list" | "page" | "row";
+
+/**
+ * A price that is not a result: "Opening price $900" / "Current bid $1,200 ֲ· 3 bids".
+ * `note` is muted context (estimate, bid count).
+ */
+export function PriceLine({ label, amount, note, variant = "card", kind }: { label: ReactNode; amount: ReactNode; note?: ReactNode; variant?: PriceVariant; kind?: string }) {
+  return (
+    <div className={cx("f-priceline", `f-priceline--${variant}`)} data-price={kind}>
+      <span className="f-priceline__label">{label}</span>
+      <span className="f-priceline__amount">{amount}</span>
+      {note ? <span className="f-priceline__note">{note}</span> : null}
+    </div>
+  );
+}
 
 export type ResultTone = "sold" | "unsold" | "withdrawn" | "unknown";
 
-const RESULT_ICON: Record<ResultTone, "check" | "close" | "ban" | "help"> = { sold: "check", unsold: "close", withdrawn: "ban", unknown: "help" };
-
 /**
- * Prominent, unambiguous sale result: text + icon + colour (never colour alone). `amount` is the
- * headline price (e.g. hammer); `secondary` is muted historical context (opening price, estimate).
+ * Sale result as typography, not as a coloured alert box: a short status word ("Sold" in a
+ * restrained dark green, every other outcome in neutral grey), the final price in the main text
+ * colour, and the price basis ("hammer price", "incl. buyer's premium") as a muted note. An unsold
+ * lot is a legitimate commercial outcome, never styled as an error. Variants: card (catalogue
+ * grid), list (list view and search rows), row (account tables, history), page (lot page).
  */
-export function SaleResult({ tone, label, amountLabel, amount, secondary, size = "md" }: { tone: ResultTone; label: ReactNode; amountLabel?: ReactNode; amount?: ReactNode; secondary?: ReactNode; size?: "md" | "lg" }) {
+export function SaleResult({ tone, label, amount, basis, note, variant = "card" }: { tone: ResultTone; label: ReactNode; amount?: ReactNode; basis?: ReactNode; note?: ReactNode; variant?: PriceVariant }) {
   return (
-    <div className={cx("f-result", `f-result--${tone}`, size === "lg" && "f-result--lg")} data-result={tone}>
-      <div className="f-result__status">
-        <Icon name={RESULT_ICON[tone]} size={size === "lg" ? 20 : 16} />
-        <strong>{label}</strong>
-      </div>
-      {amount ? (
-        <div className="f-result__price">
-          {amountLabel ? <small>{amountLabel}</small> : null}
-          <strong>{amount}</strong>
-        </div>
-      ) : null}
-      {secondary ? <div className="f-result__secondary">{secondary}</div> : null}
+    <div className={cx("f-result", `f-result--${tone}`, `f-result--${variant}`)} data-result={tone}>
+      <span className="f-result__status">{label}</span>
+      {amount ? <span className="f-result__amount">{amount}</span> : null}
+      {basis ? <span className="f-result__basis">{basis}</span> : null}
+      {note ? <span className="f-result__note">{note}</span> : null}
     </div>
   );
 }
@@ -205,11 +232,11 @@ export function AuctionCard({ href, title, houseName, houseLogo, image, when, me
         <div className="f-auctioncard__top">
           <span className="f-housemark">
             {houseLogo ? <img src={houseLogo.url} width={houseLogo.width} height={houseLogo.height} alt="" loading="lazy" decoding="async" /> : null}
-            <span>{houseName}</span>
+            <span dir="auto">{houseName}</span>
           </span>
           {badge}
         </div>
-        <H className="f-auctioncard__title">
+        <H className="f-auctioncard__title" dir="auto">
           <LinkEl href={href}>{title}</LinkEl>
         </H>
         <div className="f-auctioncard__meta">
@@ -229,14 +256,14 @@ export function AuctionRow({ href, title, houseName, image, when, meta, emptyIma
     <article className="f-auctionrow">
       <Art image={image} emptyLabel={emptyImageLabel} alt="" />
       <div className="f-auctionrow__body">
-        <div className="f-auctionrow__house">{houseName}</div>
-        <H className="f-auctionrow__title">
+        <div className="f-auctionrow__house" dir="auto">{houseName}</div>
+        <H className="f-auctionrow__title" dir="auto">
           <LinkEl href={href}>{title}</LinkEl>
         </H>
         <div className="f-auctionrow__meta">
           {when}
           {meta.map((m, i) => (
-            <span key={i}> · {m}</span>
+            <span key={i}> ֲ· {m}</span>
           ))}
         </div>
       </div>

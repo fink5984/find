@@ -77,7 +77,8 @@ test.describe("public marketplace smoke", () => {
 
   test("category filter and sort are reflected in the URL", async ({ page }) => {
     await page.goto("/en/lots?category=watches-jewelry");
-    await expect(page.getByTestId("results-count")).toContainText("6 lots");
+    // Scoped to <main>: while streaming, React can briefly keep a hidden copy outside it.
+    await expect(page.locator("#main").getByTestId("results-count")).toContainText("6 lots");
     await page.getByLabel("Sort").selectOption("price_desc");
     await expect(page).toHaveURL(/sort=price_desc/);
     await expect(page).toHaveURL(/category=watches-jewelry/);

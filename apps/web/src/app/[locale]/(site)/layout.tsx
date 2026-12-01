@@ -37,9 +37,8 @@ export default async function SiteLayout({ children, params }: { children: React
         homeLabel={`${BRAND.name} — ${t.a11y.homeLabel}`}
         navLabel={t.a11y.mainNav}
         nav={[
-          { href: routes.home(locale), label: t.nav.home },
-          { href: `/${locale}/lots`, label: t.nav.lots },
           { href: `/${locale}/auctions`, label: t.nav.auctions },
+          { href: `/${locale}/lots`, label: t.nav.lots },
           { href: routes.houses(locale), label: t.nav.houses },
           { href: routes.live(locale), label: t.live.nav },
         ]}

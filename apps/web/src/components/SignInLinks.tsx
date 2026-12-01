@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { buttonClass, Icon } from "@find/ui";
+import { buttonClass, cx, Icon } from "@find/ui";
 import type { Locale } from "@/i18n/config";
 
 /** Sign-in / join links that bring the visitor back to the page they started from. */
@@ -15,11 +15,11 @@ export function SignInLinks({ locale, signIn, register }: { locale: Locale; sign
   const q = next ? `?next=${encodeURIComponent(next)}` : "";
   return (
     <>
-      <Link href={`/${locale}/login${q}`} className={buttonClass({ variant: "outline", size: "sm" })} data-testid="sign-in-link">
+      <Link href={`/${locale}/login${q}`} className="f-signin" data-testid="sign-in-link">
         <Icon name="user" size={16} />
         {signIn}
       </Link>
-      <Link href={`/${locale}/register${q}`} className={buttonClass({ size: "sm" })}>
+      <Link href={`/${locale}/register${q}`} className={cx(buttonClass({ size: "sm" }), "f-mast__register")}>
         {register}
       </Link>
     </>

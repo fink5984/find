@@ -66,15 +66,16 @@ export interface SiteHeaderProps {
   linkAs?: LinkAs;
 }
 
+/**
+ * Phase 04.7 header: one row on desktop (wordmark · sections · search · account), two rows on
+ * tablets (search moves beside the wordmark, sections below) and a compact three-band layout on
+ * phones. The layout is pure CSS grid areas; the markup order is the reading order.
+ */
 export function SiteHeader({ homeHref, homeLabel, navLabel, nav, search, actions, linkAs: LinkEl = "a" }: SiteHeaderProps) {
   return (
     <header className="f-mast">
-      <div className="f-wrap">
-        <div className="f-mast__row">
-          <Logo href={homeHref} label={homeLabel} linkAs={LinkEl} />
-          {search}
-          {actions ? <div className="f-mast__actions">{actions}</div> : null}
-        </div>
+      <div className="f-wrap f-mast__row">
+        <Logo href={homeHref} label={homeLabel} linkAs={LinkEl} />
         <nav className="f-nav" aria-label={navLabel}>
           {nav.map((item) => (
             <LinkEl key={item.href} href={item.href} className="f-nav__link" aria-current={item.current ? "page" : undefined}>
@@ -82,6 +83,8 @@ export function SiteHeader({ homeHref, homeLabel, navLabel, nav, search, actions
             </LinkEl>
           ))}
         </nav>
+        <div className="f-mast__search">{search}</div>
+        {actions ? <div className="f-mast__actions">{actions}</div> : null}
       </div>
     </header>
   );

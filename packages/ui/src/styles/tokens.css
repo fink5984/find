@@ -16,11 +16,18 @@
   --f-color-brand-hover: #182c3f;
   --f-color-on-brand: #ffffff;
   --f-color-soft: #edf2f5; /* soft brand tint */
+  --f-color-ink-2: #3a4754; /* body text on dense pages */
+  --f-color-faint: #8a939c; /* tertiary text (only ≥ 13px, decorative counts) */
+  --f-color-surface-2: #f3f4f5; /* image frames */
   --f-color-positive: #176c4d;
   --f-color-positive-soft: #e8f3ee;
   --f-color-negative: #b72d37;
   --f-color-negative-soft: #fbecee;
   --f-color-warning: #7a5520;
+  --f-color-warning-soft: #f8f1e4;
+  /* Sale results: commercial outcomes, not system feedback. */
+  --f-color-sold: #1f6146;
+  --f-color-unsold: #626d79;
   --f-color-row-hover: #fafbfb;
   --f-color-live: #bc343c;
   --f-color-focus: #2448d8;
@@ -42,18 +49,22 @@
   --f-text-md: 15px;
   --f-text-lg: 17px;
   --f-text-xl: 18px;
-  --f-text-2xl: 23px;
-  --f-text-3xl: 26px;
-  --f-text-4xl: 35px;
-  --f-text-5xl: 38px;
-  --f-text-display: clamp(34px, 4vw, 58px);
+  --f-text-2xl: 20px;
+  --f-text-3xl: 22px;
+  --f-text-4xl: 28px;
+  --f-text-5xl: 32px;
+  --f-text-display: clamp(28px, 3vw, 40px);
 
+  /*
+   * Phase 04.7: a calmer weight scale. Headings use 600; 700 is reserved for the wordmark-adjacent
+   * display sizes and live prices. Body copy stays 400, UI labels 500.
+   */
   --f-weight-regular: 400;
-  --f-weight-medium: 600;
-  --f-weight-semibold: 650;
-  --f-weight-bold: 700;
-  --f-weight-heavy: 750;
-  --f-weight-black: 800;
+  --f-weight-medium: 500;
+  --f-weight-semibold: 600;
+  --f-weight-bold: 600;
+  --f-weight-heavy: 650;
+  --f-weight-black: 700;
 
   --f-leading-tight: 1.16;
   --f-leading-snug: 1.4;
@@ -80,18 +91,19 @@
 
   --f-page-max: 1440px;
   --f-page-gutter: 48px;
-  --f-header-height: 76px;
-  --f-nav-height: 49px;
-  --f-control-height: 44px;
-  --f-search-height: 46px;
+  --f-header-height: 64px;
+  --f-nav-height: 44px;
+  --f-control-height: 40px;
+  --f-search-height: 42px;
 
-  /* ---- Shape -------------------------------------------------------- */
-  --f-radius-sm: 7px;
-  --f-radius-md: 8px;
-  --f-radius: 10px; /* images, cards */
-  --f-radius-lg: 12px; /* panels (bid box) */
-  --f-radius-xl: 16px; /* hero band, dialogs */
-  --f-radius-pill: 999px;
+  /* ---- Shape (Phase 04.7: tighter, less "app-like") ----------------- */
+  --f-radius-sm: 4px;
+  --f-radius-md: 6px; /* buttons, inputs, chips */
+  --f-radius: 6px; /* images */
+  --f-radius-lg: 8px; /* panels */
+  --f-radius-xl: 12px; /* dialogs */
+  --f-radius-control: 6px;
+  --f-radius-pill: 999px; /* counters and small status dots only */
 
   /* ---- Elevation ---------------------------------------------------- */
   --f-shadow-dialog: 0 12px 50px rgb(0 0 0 / 13%);
@@ -119,8 +131,8 @@
 
 @media (max-width: 600px) {
   :root {
-    --f-page-gutter: 17px;
-    --f-text-display: 34px;
+    --f-page-gutter: 16px;
+    --f-text-display: 26px;
   }
 }
 

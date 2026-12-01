@@ -673,38 +673,6 @@
 }
 
 /* ===================================================================== */
-/* Account chip in the header                                             */
-/* ===================================================================== */
-.f-userchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 40px;
-  padding-block: 0;
-  padding-inline: 6px 14px;
-  border: 1px solid var(--f-color-line-strong);
-  border-radius: var(--f-radius-pill);
-  font-size: var(--f-text-sm);
-  font-weight: var(--f-weight-medium);
-}
-
-.f-userchip:hover {
-  background: var(--f-color-surface);
-}
-
-.f-userchip__avatar {
-  display: grid;
-  place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border-radius: 50%;
-  background: var(--f-color-brand);
-  color: var(--f-color-on-brand);
-  font-size: 12px;
-  font-weight: var(--f-weight-bold);
-}
-
-/* ===================================================================== */
 /* Responsive                                                             */
 /* ===================================================================== */
 @media (max-width: 900px) {
@@ -752,8 +720,5 @@
   }
   .f-stat strong {
     font-size: 23px;
-  }
-  .f-userchip__name {
-    display: none;
   }
 }

@@ -136,7 +136,9 @@
 }
 
 .f-live__price-value {
-  font-size: var(--f-text-4xl);
+  /* The live price stays the most prominent figure on the screen (Phase 04.7 kept it large). */
+  font-size: clamp(32px, 3.2vw, 42px);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--f-weight-black);
   letter-spacing: var(--f-tracking-heading);
   line-height: var(--f-leading-tight);
@@ -585,52 +587,3 @@
   outline-offset: var(--f-focus-offset);
 }
 
-/* Account menu (Phase 04.5) */
-.f-menu {
-  position: relative;
-}
-
-.f-menu > .f-userchip {
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-
-.f-menu__panel {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: calc(100% + var(--f-space-2));
-  z-index: var(--f-z-dialog);
-  display: grid;
-  min-inline-size: 240px;
-  padding: var(--f-space-2);
-  border: 1px solid var(--f-color-line);
-  border-radius: var(--f-radius-lg);
-  background: var(--f-color-bg);
-  box-shadow: var(--f-shadow-dialog);
-}
-
-.f-menu__item {
-  display: block;
-  padding: var(--f-space-2) var(--f-space-3);
-  border: 0;
-  border-radius: var(--f-radius-sm);
-  background: none;
-  color: var(--f-color-ink);
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.f-menu__item:hover,
-.f-menu__item:focus-visible {
-  background: var(--f-color-soft);
-}
-
-.f-menu__label {
-  padding: var(--f-space-2) var(--f-space-3) 0;
-  color: var(--f-color-muted);
-  font-size: var(--f-text-xs);
-}

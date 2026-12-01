@@ -18,38 +18,68 @@ export function currencyExponent(currency: string): number {
   return exp;
 }
 
+const formatCache = new Map<string, Intl.NumberFormat>();
 function moneyFormat(locale: Locale, currency: string): Intl.NumberFormat {
-  return new Intl.NumberFormat(LOCALE_META[locale].intl, {
-    style: "currency",
-    currency,
-    trailingZeroDisplay: "stripIfInteger",
-  });
+  const key = `${locale}:${currency}`;
+  let f = formatCache.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(LOCALE_META[locale].intl, {
+      style: "currency",
+      currency,
+      currencyDisplay: "narrowSymbol",
+      trailingZeroDisplay: "stripIfInteger",
+    });
+    formatCache.set(key, f);
+  }
+  return f;
 }
 
 type DecimalString = `${number}`;
-
-/**
- * Intl output for RTL locales embeds bidi control marks (e.g. U+200F before "6,000–8,000 ₪").
- * Amounts are rendered inside an LTR isolate (<bdi>, see @find/ui Amount); a leading RLM would
- * pull the digits into an RTL run and display ranges reversed ("8,000–6,000"). Strip them.
- */
-const BIDI_MARKS = /[\u200e\u200f\u061c]/g;
-function stripBidiMarks(text: string): string {
-  return text.replace(BIDI_MARKS, "");
-}
 
 function toDecimal(m: MoneyDto): DecimalString {
   return minorToDecimalString(m.amountMinor, currencyExponent(m.currency)) as DecimalString;
 }
 
-export function formatMoney(m: MoneyDto, locale: Locale): string {
-  return stripBidiMarks(moneyFormat(locale, m.currency).format(toDecimal(m)));
+const NUMBER_PARTS: ReadonlySet<string> = new Set(["integer", "group", "decimal", "fraction"]);
+
+/**
+ * Phase 04.7 money style, identical in every locale and direction: the currency symbol leads the
+ * figure ("$3,200", "₪1,500", "€980"); alphabetic codes keep a non-breaking space ("CHF 1,200").
+ * Digits, grouping and decimals come from Intl for the locale. The result carries no bidi control
+ * marks (Intl adds them for RTL locales): it is rendered inside an LTR isolate (<bdi>, see
+ * @find/ui Amount), so it never reorders inside Hebrew text.
+ */
+function assemble(parts: Intl.NumberFormatPart[], withSymbol: boolean): string {
+  let symbol = "";
+  let sign = "";
+  let digits = "";
+  for (const p of parts) {
+    if (p.type === "currency") symbol = p.value;
+    else if (p.type === "minusSign") sign = "-";
+    else if (NUMBER_PARTS.has(p.type)) digits += p.value;
+  }
+  if (!withSymbol) return `${sign}${digits}`;
+  const gap = /^\p{L}{2,}$/u.test(symbol) ? " " : "";
+  return `${sign}${symbol}${gap}${digits}`;
 }
 
-/** "₪1,500–2,000"; falls back to a single value when only one bound exists. */
+// Intl accepts exact decimal strings (Intl.NumberFormat v3); the DOM typings only declare number.
+const parts = (m: MoneyDto, locale: Locale) => moneyFormat(locale, m.currency).formatToParts(toDecimal(m) as unknown as number);
+
+export function formatMoney(m: MoneyDto, locale: Locale): string {
+  return assemble(parts(m, locale), true);
+}
+
+/** Figure without the currency symbol (tables that state the currency in a header). */
+export function formatAmount(m: MoneyDto, locale: Locale): string {
+  return assemble(parts(m, locale), false);
+}
+
+/** "$1,500–2,000" (symbol once); falls back to a single value when only one bound exists. */
 export function formatEstimate(low: MoneyDto | null, high: MoneyDto | null, locale: Locale): string | null {
   if (low && high && low.currency === high.currency) {
-    return stripBidiMarks(moneyFormat(locale, low.currency).formatRange(toDecimal(low), toDecimal(high)));
+    if (low.amountMinor === high.amountMinor) return formatMoney(low, locale);
+    return `${formatMoney(low, locale)}–${formatAmount(high, locale)}`;
   }
   const single = low ?? high;
   return single ? formatMoney(single, locale) : null;
@@ -71,6 +101,11 @@ export function formatDateTime(iso: string, timeZone: string, locale: Locale): s
 
 export function formatDate(iso: string, timeZone: string, locale: Locale): string {
   return new Intl.DateTimeFormat(LOCALE_META[locale].intl, { day: "numeric", month: "long", timeZone }).format(new Date(iso));
+}
+
+/** "18 Nov 2026" — compact date with year (historical sales). */
+export function formatDateYear(iso: string, timeZone: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(LOCALE_META[locale].intl, { day: "numeric", month: "short", year: "numeric", timeZone }).format(new Date(iso));
 }
 
 export function formatShortDateTime(iso: string, timeZone: string, locale: Locale): string {

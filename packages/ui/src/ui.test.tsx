@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Badge, buttonClass, FilterChips, LotCard, Pagination, pageWindow } from "./index";
+import { Art, Badge, buttonClass, FilterChips, LotCard, Pagination, pageWindow, PriceLine, SaleResult } from "./index";
 
 describe("pageWindow", () => {
   it("lists all pages when few", () => {
@@ -41,22 +41,41 @@ describe("components", () => {
     expect(html).not.toContain('href="/b" class="f-chip" aria-current');
   });
 
-  it("LotCard has exactly one link and a decorative image", () => {
+  it("LotCard has exactly one link, a decorative image and the lot number once", () => {
     const html = renderToStaticMarkup(
       <LotCard
         href="/lot/1"
         title="Vase"
         image={{ url: "/v.svg", width: 4, height: 3, alt: "Vase" }}
-        kicker="Lot 1"
-        priceLabel="Starting price"
-        price="₪1,200"
+        lotLabel="Lot 1"
+        kicker="Ceramics"
+        outcome={<PriceLine label="Opening price" amount="$1,200" />}
         emptyImageLabel="No image"
       />,
     );
     expect(html.match(/<a /g)).toHaveLength(1);
     expect(html).toContain('alt=""');
+    expect(html.match(/Lot 1/g)).toHaveLength(1);
+    expect(html).toContain("--f-img-ratio:1.333");
   });
 
+  it("SaleResult is typography, not an alert: no icon, explicit status and price", () => {
+    const sold = renderToStaticMarkup(<SaleResult tone="sold" label="Sold" amount="$3,200" basis="Hammer price" />);
+    expect(sold).toContain('data-result="sold"');
+    expect(sold).toContain("$3,200");
+    expect(sold).toContain("Hammer price");
+    expect(sold).not.toContain("<svg");
+    const unsold = renderToStaticMarkup(<SaleResult tone="unsold" label="Not sold" />);
+    expect(unsold).not.toContain("f-result__amount");
+    expect(unsold).not.toContain("<svg");
+  });
+
+  it("Art offers the thumbnail through srcset only when it is smaller", () => {
+    const big = renderToStaticMarkup(<Art image={{ url: "/d.webp", thumbnailUrl: "/t.webp", width: 1600, height: 800, alt: "" }} emptyLabel="" sizes="300px" />);
+    expect(big).toContain('srcSet="/t.webp 480w, /d.webp 1600w"');
+    const small = renderToStaticMarkup(<Art image={{ url: "/d.webp", thumbnailUrl: "/t.webp", width: 300, height: 200, alt: "" }} emptyLabel="" />);
+    expect(small).not.toContain("srcSet");
+  });
   it("Pagination exposes current page and disables edges", () => {
     const html = renderToStaticMarkup(
       <Pagination

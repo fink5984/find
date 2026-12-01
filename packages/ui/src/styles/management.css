@@ -209,29 +209,6 @@
   font-size: var(--f-text-sm);
 }
 
-/* Menus shared with the public account menu */
-.f-menu__who {
-  display: grid;
-  gap: 2px;
-  padding: var(--f-space-2) var(--f-space-3) var(--f-space-3);
-  border-block-end: 1px solid var(--f-color-line);
-  margin-block-end: var(--f-space-1);
-}
-
-.f-menu__sep {
-  block-size: 1px;
-  margin-block: var(--f-space-1);
-  background: var(--f-color-line);
-}
-
-.f-menu__item--strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--f-color-brand);
-  font-weight: var(--f-weight-bold);
-}
-
 @media (max-width: 900px) {
   .m-top {
     flex-wrap: wrap;
@@ -260,4 +237,66 @@
   .m-brand__label {
     display: none;
   }
+}
+
+/* Phase 04.7: header actions, checkbox lists */
+.m-actions,
+.m-headactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-checks {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.m-checks legend {
+  margin-block-end: 6px;
+  font-size: var(--f-text-sm);
+  font-weight: var(--f-weight-semibold);
+}
+
+.m-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-block-end: 1px solid var(--f-color-line);
+  cursor: pointer;
+}
+
+.m-check input {
+  margin-block-start: 3px;
+}
+
+.m-check span {
+  display: grid;
+}
+
+.m-check strong {
+  font-size: var(--f-text-sm);
+  font-weight: var(--f-weight-medium);
+}
+
+.m-savestate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--f-color-muted);
+  font-size: var(--f-text-xs);
+}
+
+.m-savestate[data-state="dirty"] {
+  color: var(--f-color-warning);
+}
+
+.m-savestate[data-state="error"],
+.m-savestate[data-state="conflict"] {
+  color: var(--f-color-negative);
 }

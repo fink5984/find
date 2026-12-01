@@ -1,13 +1,15 @@
 /**
- * Auction state presentation (Phase 04.6). The phase comes from the API (publication + engine
- * state); the browser never decides that a sale has ended from its date.
+ * Auction state presentation. The phase comes from the API (publication + engine state); the
+ * browser never decides that a sale has ended from its date.
+ *
+ * Phase 04.7: a quiet status line between hairlines rather than a coloured box. Only a live sale
+ * gets emphasis (live indicator and the "enter the room" action).
  */
 import Link from "next/link";
 import type { AuctionDetailDto, AuctionPhase } from "@find/contracts";
 import { buttonClass } from "@find/ui";
 import type { Dictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
-import { formatDateTime } from "@/i18n/format";
 import { routes } from "@/lib/routes";
 import { Countdown } from "./Countdown";
 import { ReminderButton } from "./account/ReminderButton";
@@ -37,38 +39,52 @@ export const isFinished = (p: AuctionPhase) => p === "ENDED" || p === "HISTORICA
 export function AuctionPhaseBanner({ auction, locale, t, signedIn, currentLot }: { auction: AuctionDetailDto; locale: Locale; t: Dictionary; signedIn: boolean; currentLot?: string | null }) {
   const phase = phaseOf(auction);
   const A = t.cat.auction;
-  const cls = { UPCOMING: "", PRE_BIDDING: "", LIVE: "f-phase--live", PAUSED: "f-phase--live", ENDED: "f-phase--ended", CANCELLED: "f-phase--cancelled", HISTORICAL: "f-phase--historical" }[phase];
   const liveRoom = auction.format === "LIVE" && (phase === "LIVE" || phase === "PAUSED") ? routes.liveRoom(locale, auction.house.slug, auction.slug) : null;
+  const detail =
+    phase === "PRE_BIDDING"
+      ? A.preBidding
+      : phase === "PAUSED"
+        ? A.paused
+        : phase === "LIVE" && currentLot
+          ? A.currentLot(currentLot)
+          : phase === "ENDED"
+            ? A.endedBody
+            : phase === "HISTORICAL"
+              ? A.historicalBody
+              : phase === "CANCELLED"
+                ? A.cancelledBody
+                : null;
   return (
-    <section className={`f-phase ${cls}`} data-testid="auction-phase" data-phase={phase} aria-live="polite">
-      <div className="f-phase__text">
+    <section className={`f-phase f-phase--${phase.toLowerCase()}`} data-testid="auction-phase" data-phase={phase} aria-live="polite">
+      <p className="f-phase__text">
         {phase === "LIVE" ? (
           <span className="f-live-dot" data-testid="live-indicator">
             {A.liveNow}
           </span>
-        ) : null}
+        ) : (
+          <span className="f-phase__dot" aria-hidden="true" />
+        )}
         <strong>{t.cat.phase[phase]}</strong>
         {phase === "UPCOMING" ? (
-          <span>
-            {formatDateTime(auction.startsAt, auction.timezone, locale)} · {A.timezone(auction.timezone)}
-          </span>
+          <>
+            <span className="f-phase__sep" aria-hidden="true">
+              ·
+            </span>
+            <Countdown to={auction.startsAt} locale={locale} />
+          </>
         ) : null}
-        {phase === "UPCOMING" ? <Countdown to={auction.startsAt} locale={locale} /> : null}
-        {phase === "PRE_BIDDING" ? <span>{A.preBidding}</span> : null}
-        {phase === "PAUSED" ? <span>{A.paused}</span> : null}
-        {phase === "LIVE" && currentLot ? <span>{A.currentLot(currentLot)}</span> : null}
-        {phase === "ENDED" ? <span>{A.endedBody}</span> : null}
-        {phase === "HISTORICAL" ? <span>{A.historicalBody}</span> : null}
-        {phase === "CANCELLED" ? <span>{A.cancelledBody}</span> : null}
-      </div>
-      <div className="f-phase__actions">
-        {liveRoom ? (
-          <Link className={buttonClass()} href={liveRoom} data-testid="enter-live-room">
-            {A.enterLive}
-          </Link>
-        ) : null}
-        {phase === "UPCOMING" || phase === "PRE_BIDDING" ? <ReminderButton locale={locale} houseSlug={auction.house.slug} auctionSlug={auction.slug} signedIn={signedIn} /> : null}
-      </div>
+        {detail ? <span className="f-phase__detail">{detail}</span> : null}
+      </p>
+      {liveRoom || phase === "UPCOMING" || phase === "PRE_BIDDING" ? (
+        <div className="f-phase__actions">
+          {liveRoom ? (
+            <Link className={buttonClass()} href={liveRoom} data-testid="enter-live-room">
+              {A.enterLive}
+            </Link>
+          ) : null}
+          {phase === "UPCOMING" || phase === "PRE_BIDDING" ? <ReminderButton locale={locale} houseSlug={auction.house.slug} auctionSlug={auction.slug} signedIn={signedIn} /> : null}
+        </div>
+      ) : null}
     </section>
   );
 }

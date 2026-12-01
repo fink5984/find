@@ -65,10 +65,13 @@ export function Gallery({ images, title, labels }: GalleryProps) {
     go(dx < 0 !== rtl ? 1 : -1);
   };
 
+  // One stable frame for every image of the lot (no layout jump while browsing): the widest
+  // photograph's ratio, clamped so tall documents and long panoramas both stay large and whole.
+  const frame = Math.min(1.8, Math.max(0.75, ...images.map((im) => (im.width && im.height ? im.width / im.height : 4 / 3))));
   return (
-    <section className="f-gallery" aria-label={title} aria-roledescription="carousel">
+    <section className="f-gallery" aria-label={title} aria-roledescription="carousel" style={{ "--f-gal-ratio": frame.toFixed(3) } as React.CSSProperties}>
       <div className="f-gallery__main" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <Art image={current} emptyLabel={labels.noImage} priority sizes="(max-width: 600px) 100vw, 60vw" />
+        <Art image={current} emptyLabel={labels.noImage} priority sizes="(max-width: 900px) 100vw, 58vw" />
         {current ? (
           <button type="button" className="f-iconbtn f-gallery__zoom" onClick={() => setOpen(true)} aria-label={labels.enlarge} title={labels.enlarge} data-testid="open-viewer">
             <Icon name="expand" />
@@ -83,7 +86,10 @@ export function Gallery({ images, title, labels }: GalleryProps) {
               <Icon name="chevron" />
             </button>
             <span className="f-gallery__counter" aria-live="polite">
-              {labels.imageOf[index]}
+              <span className="f-visually-hidden">{labels.imageOf[index]}</span>
+              <bdi aria-hidden="true">
+                {index + 1} / {n}
+              </bdi>
             </span>
           </>
         ) : null}
@@ -93,7 +99,7 @@ export function Gallery({ images, title, labels }: GalleryProps) {
           {images.map((image, i) => (
             <li key={image.url}>
               <button type="button" className="f-thumb" onClick={() => setIndex(i)} aria-current={i === index ? "true" : undefined} aria-label={labels.imageOf[i]}>
-                <Art image={{ ...image, url: image.thumbnailUrl ?? image.url }} emptyLabel="" alt="" sizes="80px" />
+                <Art image={{ ...image, url: image.thumbnailUrl ?? image.url, thumbnailUrl: null }} emptyLabel="" alt="" />
               </button>
             </li>
           ))}

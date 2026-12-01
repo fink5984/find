@@ -30,7 +30,7 @@ test.describe("public marketplace smoke", () => {
     const lotTitle = (await firstLot.textContent())?.trim() ?? "";
     await firstLot.click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(lotTitle);
-    await expect(page.getByTestId("starting-price")).toContainText("₪");
+    await expect(page.getByTestId("bid-box")).toContainText("₪");
     // The seed sales have no initialised bidding: the button is disabled and explained
     // (package 03 shows the live bid panel only where the house opened bidding).
     await expect(page.getByTestId("bid-button")).toBeDisabled();

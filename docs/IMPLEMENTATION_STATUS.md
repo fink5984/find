@@ -1,6 +1,20 @@
 # Implementation status
 
-_Last updated: 2026-11-30, end of **package 03** (transactional bid engine + pre-bids + proxy + eligibility, test harness only). Rollout gate 3 in [ARCHITECTURE.md](ARCHITECTURE.md). Package 01 notes follow below the package 03 section; package 02/02.5 features are listed in the README._
+_Last updated: 2026-12-01, **Phase 04.6** in progress on branch `phase-04.6` (not pushed, not deployed). Full report: [PHASE_04_6_REPORT.md](PHASE_04_6_REPORT.md). Earlier packages follow below._
+
+## Phase 04.6 — consolidation, separation, account (summary)
+
+- **Two interfaces:** public site and management system have separate layouts. Management lives under `/{locale}/management`, opens in a new tab and uses the same session; it is ready for a sub-domain ([MANAGEMENT_SEPARATION.md](MANAGEMENT_SEPARATION.md)).
+- **Catalogue:** one column on phones and uncropped images; grid/list view; prominent results with state-aware prices from the API; in-sale filters; finished sales without participation (API-enforced).
+- **Lot page:** gallery viewer, navigation, favourite, share, question to the house, estimated cost.
+- **Buyer account (DB-backed):**
+  - favourites synced across devices, follows, saved searches, reminders;
+  - my bids and wins from the engine;
+  - notification centre and preferences ([NOTIFICATIONS.md](NOTIFICATIONS.md)).
+- **Management:** buyer questions; Super Admin broadcasting page with measured usage ([LIVEKIT.md](LIVEKIT.md)).
+- **Not verified:** real LiveKit streaming (no credentials). See the report for everything else that is open.
+
+---
 
 ## Completed in package 03 — auction engine
 

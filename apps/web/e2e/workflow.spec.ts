@@ -21,12 +21,12 @@ test.describe("auction house workflow", () => {
 
     /* 1. Super admin creates the house and invites the owner -------------- */
     await login(page, "admin@find.example");
-    await page.goto("/he/admin/houses");
+    await page.goto("/he/management/platform/houses");
     const create = page.getByTestId("create-house");
     await create.locator("#house-name").fill("גלריה אופק (בדיקה)");
     await create.locator("#house-slug").fill(houseSlug);
     await create.getByRole("button", { name: "יצירה" }).click();
-    await expect(page).toHaveURL(new RegExp(`/he/admin/houses/${houseSlug}$`));
+    await expect(page).toHaveURL(new RegExp(`/he/management/platform/houses/${houseSlug}$`));
     await page.locator("#owner-email").fill(ownerEmail);
     await page.getByTestId("invite-owner").getByRole("button").click();
     await expect(page.getByText("הזמנת הבעלים נשלחה.")).toBeVisible();
@@ -46,17 +46,17 @@ test.describe("auction house workflow", () => {
     await expect(owner.getByText(`שלחנו קישור אימות אל ${ownerEmail}`)).toBeVisible();
     await owner.goto(pathOf(await mailLink(request, ownerEmail, "verify_email")));
     await owner.getByTestId("accept-invitation").click();
-    await expect(owner).toHaveURL(new RegExp(`/he/manage/${houseSlug}$`));
+    await expect(owner).toHaveURL(new RegExp(`/he/management/houses/${houseSlug}$`));
     await expect(owner.getByRole("navigation", { name: "סביבת עבודה" })).toBeVisible();
 
     // Make the house profile public.
-    await owner.goto(`/he/manage/${houseSlug}/settings`);
+    await owner.goto(`/he/management/houses/${houseSlug}/settings`);
     await owner.locator("#publicationStatus").selectOption("PUBLISHED");
     await owner.getByRole("button", { name: "שמירה" }).click();
     await expect(owner.getByText("השינויים נשמרו.")).toBeVisible();
 
     /* 3. Create the auction ----------------------------------------------- */
-    await owner.goto(`/he/manage/${houseSlug}/auctions/new`);
+    await owner.goto(`/he/management/houses/${houseSlug}/auctions/new`);
     await owner.locator("#title").fill("מבחר אמנות ועיצוב — בדיקת קצה");
     await owner.locator("#auctionNumber").fill("E2E1");
     await owner.locator("#description").fill("מכירה דמיונית לבדיקה אוטומטית.");
@@ -69,7 +69,7 @@ test.describe("auction house workflow", () => {
     const auctionSlug = owner.url().match(/\/auctions\/([a-z0-9-]+)\/catalog$/)![1]!;
 
     /* 4. Import the catalogue --------------------------------------------- */
-    await owner.goto(`/he/manage/${houseSlug}/auctions/${auctionSlug}/import`);
+    await owner.goto(`/he/management/houses/${houseSlug}/auctions/${auctionSlug}/import`);
     const csv = ["Lot,Title,Description,Starting price,Estimate low,Estimate high", "1,כד קרמיקה E2E,כד בעבודת יד,1200,1500,2000", "2,ציור שמן E2E,נוף גלילי,4000,6000,8000", "3,שעון יד E2E,פלדה,900,1200,1600"].join("\r\n");
     await owner.locator("#import-file").setInputFiles({ name: "catalogue.csv", mimeType: "text/csv", buffer: Buffer.from("﻿" + csv, "utf8") });
     await owner.getByTestId("import-upload").click();
@@ -80,7 +80,7 @@ test.describe("auction house workflow", () => {
     await expect(owner.getByTestId("import-summary")).toContainText("3 נוצרו");
 
     /* 5. Upload images and match them to lots by filename -------------------- */
-    await owner.goto(`/he/manage/${houseSlug}/auctions/${auctionSlug}/media`);
+    await owner.goto(`/he/management/houses/${houseSlug}/auctions/${auctionSlug}/media`);
     // Playwright runs from apps/web.
     const fixtures = ["1.jpg", "2.jpg", "3.jpg"].map((f) => path.resolve("e2e/fixtures", f));
     await owner.getByTestId("media-input").setInputFiles(fixtures);
@@ -88,12 +88,12 @@ test.describe("auction house workflow", () => {
     await owner.getByTestId("auto-match").click();
     await expect(owner.getByText("3 תמונות שויכו")).toBeVisible();
 
-    await owner.goto(`/he/manage/${houseSlug}/auctions/${auctionSlug}/catalog`);
+    await owner.goto(`/he/management/houses/${houseSlug}/auctions/${auctionSlug}/catalog`);
     await expect(owner.getByTestId("lots-table").locator("tbody tr")).toHaveCount(3);
     await expect(owner.getByTestId("lots-table").locator("tbody img")).toHaveCount(3);
 
     /* 6. Private preview ------------------------------------------------- */
-    await owner.goto(`/he/manage/${houseSlug}/auctions/${auctionSlug}/preview`);
+    await owner.goto(`/he/management/houses/${houseSlug}/auctions/${auctionSlug}/preview`);
     const frame = owner.frameLocator('[data-testid="preview-frame"]');
     await expect(frame.getByTestId("private-preview")).toContainText("ציור שמן E2E");
     await owner.getByTestId("preview-mobile").click();
@@ -102,7 +102,7 @@ test.describe("auction house workflow", () => {
     expect((await request.get(`/api/v1/houses/${houseSlug}/auctions/${auctionSlug}`)).status()).toBe(404);
 
     /* 7. Publish ---------------------------------------------------------- */
-    await owner.goto(`/he/manage/${houseSlug}/auctions/${auctionSlug}/publish`);
+    await owner.goto(`/he/management/houses/${houseSlug}/auctions/${auctionSlug}/publish`);
     await owner.getByTestId("publish-now").click();
     await owner.getByTestId("publish-confirm-check").check();
     await owner.getByTestId("publish-confirm").click();
@@ -136,13 +136,13 @@ test.describe("auction house workflow", () => {
     await expect(buyer.getByTestId("participation").getByText("ממתינה לבדיקה")).toBeVisible();
 
     /* 10. The house approves the buyer with a bidding limit ----------------- */
-    await owner.goto(`/he/manage/${houseSlug}/bidders`);
+    await owner.goto(`/he/management/houses/${houseSlug}/bidders`);
     await owner.getByTestId(`review-${buyerEmail}`).click();
     await owner.locator("#limit").fill("50000");
     await owner.getByTestId("decision-approve").click();
     await expect(owner.getByRole("dialog").getByText("מאושרת").first()).toBeVisible();
 
-    await buyer.goto("/he/account");
+    await buyer.goto("/he/account/registrations");
     await expect(buyer.getByTestId("my-registrations")).toContainText("מאושרת");
     await expect(buyer.getByTestId("my-registrations")).toContainText("50,000");
 
@@ -194,14 +194,14 @@ test.describe("auction house workflow", () => {
     const display = await owner.request.post(`${liveApi}/displays`, { data: { label: "Main hall", mode: "PRICE" }, headers: h });
     const secret = ((await display.json()) as { secret: string }).secret;
 
-    await owner.goto(`/he/manage/${houseSlug}/auctions/${live}/live/studio`);
+    await owner.goto(`/he/management/houses/${houseSlug}/auctions/${live}/live/studio`);
     await owner.getByTestId("acquire-control").click();
     await expect(owner.getByTestId("control-bar")).toHaveAttribute("data-held", "yes");
     await owner.getByTestId("cmd-START").click();
     await expect(owner.getByTestId("staff-session-status")).toHaveText("בשידור חי");
 
     const auctioneer = await ownerCtx.newPage();
-    await auctioneer.goto(`/he/manage/${houseSlug}/auctions/${live}/live/auctioneer`);
+    await auctioneer.goto(`/he/management/houses/${houseSlug}/auctions/${live}/live/auctioneer`);
     await buyer.goto(`/he/houses/${houseSlug}/auctions/${live}/live`);
     await expect(buyer.getByTestId("live-session-status")).toHaveText("בשידור חי");
     const hallCtx = await browser.newContext();

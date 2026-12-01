@@ -5,7 +5,8 @@ export const NEW_PASSWORD = "E2e-Strong-Pass-2027";
 
 /** Sign in through the real login form. */
 export async function login(page: Page, email: string, password = DEV_PASSWORD, locale = "he"): Promise<void> {
-  await page.goto(`/${locale}/login`);
+  // Phase 04.6: sign-in returns to the page it started from; these flows start from the account.
+  await page.goto(`/${locale}/login?next=${encodeURIComponent(`/${locale}/account`)}`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);
   await page.getByTestId("login-form").getByRole("button", { name: locale === "he" ? "כניסה" : "Sign in" }).click();

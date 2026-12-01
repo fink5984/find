@@ -88,6 +88,11 @@ export class AuthService {
         cookiePrefix: "find",
         useSecureCookies: config.publicWebUrl.startsWith("https://"),
         defaultCookieAttributes: { sameSite: "lax", httpOnly: true },
+        // Phase 04.6: one session for the public site and the management system. Same origin today;
+        // when they move to sibling sub-domains (find.example.com / manage.find.example.com) the
+        // HttpOnly session cookie is scoped to the parent domain via AUTH_COOKIE_DOMAIN. No token is
+        // ever passed in a URL.
+        ...(config.authCookieDomain ? { crossSubDomainCookies: { enabled: true, domain: config.authCookieDomain } } : {}),
         database: { generateId: () => randomUUID() },
         // The API sits behind the web app's same-origin proxy; it must not be exposed directly.
         ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },

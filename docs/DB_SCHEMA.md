@@ -123,3 +123,23 @@ Migrations `20261130160000_phase03_execution_states`, `20261130160100_phase03_au
 - tables: `bid_increment_schedule`, `bid_increment_band`, `auction_rule_version`, `auction_execution`, `auction_command`, `proxy_instruction`, `proxy_instruction_history`, `bid`, `lot_bidding_state`, `bidder_exposure`, `auction_event`, `outbox_message`, `administrative_correction` and `auction_award`.
 
 All tenant rows use composite `(id, house_id)` foreign keys. CHECK constraints, partial unique indexes, append-only triggers and historical-auction guards live in the reviewed SQL. Entity-by-entity description: [AUCTION_ENGINE.md](AUCTION_ENGINE.md#database-entities).
+
+## Phase 04.6 — buyer account, notifications, inquiries, broadcast usage
+
+Migration `20261201120000_phase046_account_notifications` (additive only; no existing table or row changes).
+
+| Table | Purpose | Keys / constraints |
+|---|---|---|
+| `favorite_lot` | A user's favourite lots (all devices) | PK (user_id, lot_id); FK user, lot (cascade); index lot_id, (user_id, created_at) |
+| `house_follow` | Followed houses, `notify_new_auctions` | PK (user_id, house_id); FK cascade |
+| `auction_reminder` | "Remind me" for an upcoming sale; `notified_at` set once by the job | PK (user_id, auction_id) |
+| `saved_search` | Structured criteria (JSONB object), alerts, `last_checked_at` | CHECK name non-empty, criteria is an object; index (alerts_enabled, last_checked_at) |
+| `notification` | In-app notification + email queue | UNIQUE (user_id, dedupe_key); index (user_id, created_at DESC), (email_status, email_next_at); CHECK email_status; FK house/auction/lot SET NULL |
+| `notification_preference` | Per-type channels (JSONB), live sounds, marketing consent | PK user_id |
+| `notification_cursor` | Durable projector positions per source | PK name |
+| `lot_inquiry` | Buyer question about a lot; answer and status | composite FK (lot_id, house_id) ? lot; CHECK status, message non-empty; index (house_id, status, created_at) |
+| `broadcast_usage_sample` | Measured provider room samples (viewers, publisher, interval) | composite FK (broadcast_id, house_id) ? broadcast_session; CHECK non-negative |
+
+Applied: the local test database (integration and e2e runs). **Not applied to Neon**: run
+`pnpm db:migrate` when you approve it. Railway applies it on the next deploy of `main`
+(`preDeployCommand`).

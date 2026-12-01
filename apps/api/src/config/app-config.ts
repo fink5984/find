@@ -26,6 +26,8 @@ export interface AppConfig {
   webOrigins: string[];
   /** Public URL of the web app (links in emails; auth base URL behind the same-origin proxy). */
   publicWebUrl: string;
+  /** Parent domain for the session cookie when site and management use sibling sub-domains (Phase 04.6). */
+  authCookieDomain: string | null;
   /** Base for public image URLs, without trailing slash. "/media" or "https://cdn.example.com". */
   mediaBaseUrl: string;
   logLevel: LogLevel;
@@ -135,6 +137,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const docsEnabled = bool(env.API_DOCS_ENABLED, !production);
 
   const authSecret = env.AUTH_SECRET ?? "";
+  const authCookieDomain = env.AUTH_COOKIE_DOMAIN?.trim() || null;
+  if (authCookieDomain && !/^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(authCookieDomain)) problems.push("AUTH_COOKIE_DOMAIN must be a domain name such as find.example.com");
   if (authSecret.length < 32) problems.push("AUTH_SECRET must be set to a random value of at least 32 characters");
 
   const apiRateLimitPerMinute = Number(env.API_RATE_LIMIT_PER_MINUTE ?? 600);
@@ -226,6 +230,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseUrl,
     webOrigins,
     publicWebUrl,
+    authCookieDomain,
     mediaBaseUrl,
     logLevel,
     docsEnabled,

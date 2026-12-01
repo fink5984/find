@@ -45,7 +45,8 @@ export function LivePrep({ locale, houseSlug, auctionSlug }: { locale: Locale; h
   }, [base, houseSlug]);
 
   useEffect(() => {
-    void load().catch(err);
+    const id = window.setTimeout(() => void load().catch(err), 0);
+    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
@@ -276,10 +277,7 @@ function BidderPicker({ t, base, onPick }: { t: ReturnType<typeof getDictionary>
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<EligibleBidderDto[]>([]);
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setRows([]);
-      return;
-    }
+    if (q.trim().length < 2) return;
     const id = setTimeout(() => void api.get<EligibleBidderDto[]>(`${base}/bidders?q=${encodeURIComponent(q.trim())}`).then(setRows).catch(() => setRows([])), 250);
     return () => clearTimeout(id);
   }, [q, base]);
@@ -289,7 +287,7 @@ function BidderPicker({ t, base, onPick }: { t: ReturnType<typeof getDictionary>
         <input id={`bidder-search-${base.length}`} className="f-input" value={q} onChange={(e) => setQ(e.target.value)} />
       </Field>
       <ul className="f-live__list">
-        {rows.map((r) => (
+        {(q.trim().length < 2 ? [] : rows).map((r) => (
           <li key={r.userId}>
             <span className="f-live__grow">
               {r.name} · <bdi>{r.emailMasked}</bdi>

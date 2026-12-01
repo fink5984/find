@@ -9,7 +9,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type { ComponentStatus, IntegrationDto, IntegrationTestResultDto, SecurityOverviewDto, SystemHealthDto } from "@find/contracts";
+import type { AdminBroadcastsDto, ComponentStatus, IntegrationDto, IntegrationTestResultDto, SecurityOverviewDto, SystemHealthDto } from "@find/contracts";
 import { invalid } from "../../common/errors.js";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config.js";
 import { PrismaService } from "../../database/prisma.service.js";
@@ -84,6 +84,11 @@ export class SystemService {
       liveSessions: { status: !this.config.engine.realtimeEnabled ? "DISABLED" : this.live.listenerConnected ? "UP" : "DOWN", live: sessions.LIVE, paused: sessions.PAUSED, listenerConnected: this.live.listenerConnected },
       broadcast: { status: this.live.media.available ? (broadcasts.reconnecting > 0 ? "DEGRADED" : "UP") : "NOT_CONFIGURED", provider: this.live.media.name, ...broadcasts },
     };
+  }
+
+  /** Phase 04.6 broadcast service administration (measured data only). */
+  broadcasts(test: boolean): Promise<AdminBroadcastsDto> {
+    return this.live.broadcastAdmin(test);
   }
 
   async integrations(): Promise<IntegrationDto[]> {
@@ -191,8 +196,8 @@ export class SystemService {
   /** Safe connection tests. Results carry a stable code, never provider error text with hosts or keys. */
   async test(actor: { userId: string; email: string }, id: string, requestId: string | null): Promise<IntegrationTestResultDto> {
     const t = performance.now();
-    let ok = false;
-    let code = "OK";
+    let ok: boolean;
+    let code: string;
     if (id === "database") {
       ok = (await this.dbLatency()) !== null;
       code = ok ? "OK" : "DATABASE_UNREACHABLE";

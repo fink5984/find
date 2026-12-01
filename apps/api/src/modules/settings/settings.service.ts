@@ -9,7 +9,7 @@
  * whole batch is one transaction). Reads are cached per instance for SETTINGS_CACHE_SECONDS and
  * invalidated locally on write.
  */
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Injectable } from "@nestjs/common";
 import {
   constraintIssue,
   resolveHouse,
@@ -277,7 +277,7 @@ export class SettingsService {
 
       for (const p of prepared) {
         const current = rows.get(p.def.key);
-        let written = 0;
+        let written: number;
         let newVersion = 0;
         if (p.reset) {
           if (!current) continue; // nothing stored: reset is a no-op

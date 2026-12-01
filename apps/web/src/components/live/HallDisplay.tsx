@@ -6,7 +6,7 @@
  * the server or logged); it cannot submit any command. Video mode is muted by default to avoid
  * audio feedback in the same hall as the broadcaster.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HallDisplayStateDto, MediaTokenDto } from "@find/contracts";
 import { Amount, Notice } from "@find/ui";
 import { getDictionary } from "@/i18n";
@@ -18,22 +18,27 @@ import { VideoPlayer } from "./VideoPlayer";
 
 const KEY = "find:hall-token";
 
+const noSubscribe = () => () => undefined;
+function readHallToken(): string | null {
+  return /token=([A-Za-z0-9_-]{20,100})/.exec(window.location.hash)?.[1] ?? window.sessionStorage.getItem(KEY);
+}
+
 export function HallDisplay({ locale }: { locale: Locale }) {
   const t = getDictionary(locale);
-  const [token, setToken] = useState<string | null>(null);
+  // The display secret arrives in the URL fragment (never sent to servers or logs). It is read on
+  // the client only (server snapshot: null), then moved to session storage and removed from the URL.
+  const token = useSyncExternalStore(noSubscribe, readHallToken, () => null);
+  useEffect(() => {
+    if (token && /token=/.test(window.location.hash)) {
+      window.sessionStorage.setItem(KEY, token);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [token]);
   const [state, setState] = useState<HallDisplayStateDto | null>(null);
   const [denied, setDenied] = useState(false);
   const [conn, setConn] = useState<StreamStatus>("connecting");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    const m = /token=([A-Za-z0-9_-]{20,100})/.exec(window.location.hash);
-    if (m) {
-      window.sessionStorage.setItem(KEY, m[1]!);
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-    setToken(window.sessionStorage.getItem(KEY));
-  }, []);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -48,7 +53,7 @@ export function HallDisplay({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     if (!token) return;
-    void load();
+    const first = setTimeout(() => void load(), 0);
     const stop = openEventStream("/api/v1/live/display/stream", {
       headers: { "x-display-token": token },
       onStatus: setConn,
@@ -63,6 +68,7 @@ export function HallDisplay({ locale }: { locale: Locale }) {
     });
     const poll = setInterval(() => void load(), 15_000);
     return () => {
+      clearTimeout(first);
       stop();
       clearInterval(poll);
     };

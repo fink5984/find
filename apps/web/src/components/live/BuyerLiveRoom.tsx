@@ -145,7 +145,6 @@ export function BuyerLiveRoom({ locale, houseSlug, auctionSlug, initial, signedI
   }, [preview, staffBase, pubBase]);
 
   // Personal status notifications (signed-in buyers): outbid / leading / won.
-  const currentLotNumber = room?.currentLot?.lotNumber ?? null;
   useEffect(() => {
     if (!signedIn || preview) return;
     const base = apiPath.publicAuction(houseSlug, auctionSlug);
@@ -182,10 +181,7 @@ export function BuyerLiveRoom({ locale, houseSlug, auctionSlug, initial, signedI
   }, [nextUp, favs, toast, t]);
 
   useEffect(() => {
-    if (!viewing) {
-      setPreviewLot(null);
-      return;
-    }
+    if (!viewing) return;
     let off = false;
     void fetch(`${apiPath.publicAuction(houseSlug, auctionSlug)}/lots/${encodeURIComponent(viewing)}`, { credentials: "same-origin" })
       .then((r) => (r.ok ? (r.json() as Promise<LotDetailDto>) : null))
@@ -237,7 +233,7 @@ export function BuyerLiveRoom({ locale, houseSlug, auctionSlug, initial, signedI
           {/* Mounted once for the whole session — never keyed by lot. */}
           <VideoPlayer t={t} broadcast={room.broadcast} fetchToken={fetchToken} sticky />
 
-          {viewing && preview_ ? (
+          {viewing && preview_ && preview_.lotNumber === viewing ? (
             <Panel
               title={
                 <>

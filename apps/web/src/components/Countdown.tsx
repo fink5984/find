@@ -10,9 +10,13 @@ export function Countdown({ to, labels }: { to: string; labels: { startsIn: stri
   const target = new Date(to).getTime();
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    setNow(Date.now());
+    // First tick deferred: the server render shows nothing (no clock mismatch on hydration).
+    const first = window.setTimeout(() => setNow(Date.now()), 0);
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
   }, []);
   if (now === null) return null;
   const left = target - now;

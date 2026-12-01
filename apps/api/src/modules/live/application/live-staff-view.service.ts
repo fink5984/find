@@ -55,7 +55,7 @@ export class LiveStaffView {
     ]);
     const now = new Date();
     const lease = await this.commands.leaseDto(this.prisma.client as unknown as Tx, s.id, actor.userId, clientId, now);
-    let backlog: number | null = null;
+    let backlog: number | null;
     try {
       const h = (await this.outbox.health()) as unknown as { pending?: number; backlog?: number };
       backlog = Number(h.pending ?? h.backlog ?? 0);

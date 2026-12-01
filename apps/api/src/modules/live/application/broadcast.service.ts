@@ -204,6 +204,7 @@ export class BroadcastService {
     }
     const publisher = state.participants.find((p) => allowed.has(p.identity));
     this.viewers.set(sessionId, { count: state.viewerCount, at: Date.now() });
+    await this.sampleUsage(b, state.viewerCount, Boolean(publisher)).catch(() => undefined);
     const next = broadcastFromProvider(b.status, { publisherConnected: Boolean(publisher), publishedTracks: publisher?.publishedTracks ?? 0 });
     if (next === b.status) return;
     await this.prisma.client.$transaction(async (tx) => {
@@ -213,6 +214,19 @@ export class BroadcastService {
       if (!fresh || fresh.version !== b.version) return; // changed meanwhile; next reconcile decides
       await this.setStatus(tx as Tx, { id: sessionId, house_id: row.house_id }, fresh, next, null, { source: "provider" });
     });
+  }
+
+  /**
+   * Phase 04.6 usage measurement: at most one sample per broadcast every 30 s (across instances),
+   * with the measured provider viewer count and publisher presence. Viewer-minutes are the sum of
+   * viewer_count × interval; gaps longer than 2 minutes count as 2 minutes (never extrapolated).
+   */
+  private async sampleUsage(b: BroadcastRow, viewerCount: number, publisherConnected: boolean): Promise<void> {
+    const last = await this.prisma.client.broadcastUsageSample.findFirst({ where: { broadcastId: b.id }, orderBy: { sampledAt: "desc" }, select: { sampledAt: true } });
+    const now = Date.now();
+    if (last && now - last.sampledAt.getTime() < 30_000) return;
+    const interval = last ? Math.min(Math.round((now - last.sampledAt.getTime()) / 1000), 120) : 0;
+    await this.prisma.client.broadcastUsageSample.create({ data: { broadcastId: b.id, houseId: b.house_id, intervalSeconds: interval, viewerCount, publisherConnected } });
   }
 
   async reconcileAll(): Promise<void> {

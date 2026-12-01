@@ -191,7 +191,7 @@ export class RulesService {
     const d = await this.settings.houseEffective(a.houseId, tx);
     const v = <T>(k: string) => d.get(k)!.value as T;
     const table = Array.isArray(a.biddingRules) ? (a.biddingRules as { fromMinor: string; incrementMinor: string }[]) : [];
-    let scheduleId: string | null = null;
+    let scheduleId: string | null;
     let source = "auction increment table";
     if (table.length) {
       let schedule: IncrementSchedule;

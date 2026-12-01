@@ -256,7 +256,7 @@ export class LiveSessionService {
     add("BROADCAST_TESTED", "WARNING", b.status === "LIVE", { status: b.status });
     const realtimeOn = this.config.engine.realtimeEnabled;
     add("REALTIME_OPERATIONAL", "BLOCKING", !realtimeOn || (this.realtime.connected && this.hub.connected), { enabled: realtimeOn });
-    let backlogOk = true;
+    let backlogOk: boolean;
     let backlog = 0;
     try {
       const h = (await this.outbox.health()) as unknown as { pending?: number; backlog?: number };

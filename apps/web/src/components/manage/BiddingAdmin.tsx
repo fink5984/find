@@ -44,7 +44,11 @@ export function ScheduleEditor({ locale, houseSlug, canEdit, canSetDefault }: { 
     setDef(cfg.find((e) => e.key === "bidding.defaultScheduleId") ?? null);
   }, [base]);
   useEffect(() => {
-    void load();
+    // Deferred to a callback: state is only set when the request settles (no synchronous setState in the effect).
+    const id = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [load]);
 
   const issues = bandIssues(bands);
@@ -211,7 +215,11 @@ export function RulesEditor({ locale, houseSlug, auctionSlug, canEdit }: { local
     setDraft({});
   }, [base, houseSlug]);
   useEffect(() => {
-    void load();
+    // Deferred to a callback: state is only set when the request settles (no synchronous setState in the effect).
+    const id = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [load]);
 
   if (rules === undefined) return <Notice tone="info">…</Notice>;
@@ -309,7 +317,8 @@ export function EngineControls({ locale, houseSlug, auctionSlug, format, canOper
   const [reason, setReason] = useState("");
   const load = useCallback(async () => setD(await api.get<ManageAuctionEngineDto>(`${base}/engine`)), [base]);
   useEffect(() => {
-    void load();
+    const id = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(id);
   }, [load]);
   const run = async (path: string, body: Record<string, unknown>) => {
     setMsg(null);

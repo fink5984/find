@@ -52,23 +52,32 @@ export function NotificationBell({ locale }: { locale: Locale }) {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const first = window.setTimeout(() => void refresh(), 0);
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, POLL_MS);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
   }, [refresh]);
 
-  useEffect(() => setOpen(false), [pathname]);
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setOpen(false);
+  }
   useEffect(() => {
     if (!open) return;
-    void (async () => {
-      try {
-        setItems((await api.get<PageDto<NotificationDto>>("/api/v1/me/notifications?pageSize=6")).items);
-      } catch {
-        setItems([]);
-      }
-    })();
+    let cancelled = false;
+    api
+      .get<PageDto<NotificationDto>>("/api/v1/me/notifications?pageSize=6")
+      .then((r) => {
+        if (!cancelled) setItems(r.items);
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      });
     const onDoc = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -78,6 +87,7 @@ export function NotificationBell({ locale }: { locale: Locale }) {
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
     return () => {
+      cancelled = true;
       document.removeEventListener("mousedown", onDoc);
       document.removeEventListener("keydown", onKey);
     };

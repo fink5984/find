@@ -45,7 +45,11 @@ export function ManagementHeader({
   const current = options.filter((o) => pathname === o.match || pathname.startsWith(`${o.match}/`)).sort((a, b) => b.match.length - a.match.length)[0] ?? null;
   const [open, setOpen] = useState<"ws" | "user" | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => setOpen(null), [pathname]);
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setOpen(null);
+  }
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {

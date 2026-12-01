@@ -10,6 +10,7 @@ import {
   SLUG_MAX_LENGTH,
   SLUG_PATTERN,
   SUPPORTED_CURRENCIES,
+  type AdminBroadcastsDto,
   type AdminCategoryDto,
   type AdminUserDetailDto,
   type AdminUserSummaryDto,
@@ -393,6 +394,13 @@ export class AdminSystemController {
   @ApiOperation({ summary: "Measured health of this instance: database, engine, realtime, outbox, jobs, email" })
   health(): Promise<SystemHealthDto> {
     return this.system.health();
+  }
+
+  @Get("system/broadcasts")
+  @RequirePlatformPermission("platform.system")
+  @ApiOperation({ summary: "Broadcast service: configuration state, connection test (?test=1), active broadcasts, history and measured usage per house" })
+  broadcasts(@Query("test") test?: string): Promise<AdminBroadcastsDto> {
+    return this.system.broadcasts(test === "1");
   }
 
   @Get("system/integrations")

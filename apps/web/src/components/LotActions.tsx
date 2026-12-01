@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { bpsToPercent, parseDecimalToMinor } from "@find/contracts";
 import { Amount, Button, buttonClass, Dialog, Field, Icon, Notice } from "@find/ui";
 import { getDictionary } from "@/i18n";
@@ -16,22 +16,22 @@ import { api, ClientApiError } from "@/lib/client-api";
  */
 export function BackToCatalog({ href, label }: { href: string; label: string }) {
   const router = useRouter();
-  const [canGoBack, setCanGoBack] = useState(false);
-  useEffect(() => {
+  // Decided at click time (no effect): the referrer is only read in the browser.
+  const cameFromCatalog = () => {
     try {
       const ref = document.referrer ? new URL(document.referrer) : null;
-      setCanGoBack(!!ref && ref.origin === window.location.origin && ref.pathname === href.split("?")[0]);
+      return !!ref && ref.origin === window.location.origin && ref.pathname === href.split("?")[0];
     } catch {
-      setCanGoBack(false);
+      return false;
     }
-  }, [href]);
+  };
   return (
     <Link
       className="f-textbtn"
       href={href}
       data-testid="back-to-catalog"
       onClick={(e) => {
-        if (canGoBack) {
+        if (cameFromCatalog()) {
           e.preventDefault();
           router.back();
         }

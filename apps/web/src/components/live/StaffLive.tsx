@@ -8,7 +8,7 @@
  * retry (never a second command). SELL / PASS / WITHDRAW / END / REOPEN always ask for confirmation
  * and carry the lot state version the operator saw. Shortcuts never fire while typing.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { minorToDecimalString, parseDecimalToMinor, type LiveCommand, type LiveRoomDto, type StaffLiveSessionDto } from "@find/contracts";
 import { Amount, Badge, Button, Dialog, Field, Notice, Panel, Stat } from "@find/ui";
 import { getDictionary } from "@/i18n";
@@ -23,16 +23,26 @@ type T = ReturnType<typeof getDictionary>;
 
 const SHORTCUT_DEFAULTS: Record<string, string> = { floorBid: "b", focusPaddle: "p", goingOnce: "1", goingTwice: "2", sell: "s", pass: "x", openNext: "n", pause: "z", search: "/" };
 
+const SHORTCUTS_KEY = "find:live-shortcuts";
+const subscribeShortcuts = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+};
+const readShortcuts = (): string | null => window.localStorage.getItem(SHORTCUTS_KEY);
+function parseShortcuts(raw: string | null): Record<string, string> {
+  if (!raw) return SHORTCUT_DEFAULTS;
+  try {
+    return { ...SHORTCUT_DEFAULTS, ...(JSON.parse(raw) as Record<string, string>) };
+  } catch {
+    return SHORTCUT_DEFAULTS;
+  }
+}
+
 function useShortcuts(): [Record<string, string>, (k: Record<string, string>) => void] {
-  const [map, setMap] = useState(SHORTCUT_DEFAULTS);
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("find:live-shortcuts");
-      if (raw) setMap({ ...SHORTCUT_DEFAULTS, ...(JSON.parse(raw) as Record<string, string>) });
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  // Saved shortcuts: read from local storage on the client (server snapshot: the defaults).
+  const stored = useSyncExternalStore(subscribeShortcuts, readShortcuts, () => null);
+  const [edited, setMap] = useState<typeof SHORTCUT_DEFAULTS | null>(null);
+  const map = useMemo(() => edited ?? parseShortcuts(stored), [edited, stored]);
   const save = (next: Record<string, string>) => {
     setMap(next);
     window.localStorage.setItem("find:live-shortcuts", JSON.stringify(next));
@@ -144,7 +154,12 @@ function ControlBar({ d, t, base, clientId, reload }: { d: StaffLiveSessionDto; 
 
 function ConfirmDialog({ t, state, onClose, onConfirm, busy }: { t: T; state: { text: string; needReason: boolean } | null; onClose: () => void; onConfirm: (reason: string) => void; busy: boolean }) {
   const [reason, setReason] = useState("");
-  useEffect(() => setReason(""), [state]);
+  // Reset the reason whenever another confirmation opens (adjusted during render).
+  const [forState, setForState] = useState(state);
+  if (forState !== state) {
+    setForState(state);
+    setReason("");
+  }
   return (
     <Dialog open={Boolean(state)} onClose={onClose} title={t.live.confirmTitle} closeLabel={t.live.cancel}>
       <p data-testid="confirm-text">{state?.text}</p>
@@ -193,9 +208,12 @@ export function ClerkStudio({ locale, houseSlug, auctionSlug, mode = "clerk" }: 
 
   // Default floor amount = the engine's next minimum bid (the clerk may type a jump bid).
   const nextMin = cur?.bidding.nextMinimumBid?.amountMinor ?? null;
-  useEffect(() => {
+  // Reset to the new minimum whenever it changes (adjusted during render, not in an effect).
+  const [amountFor, setAmountFor] = useState(`${nextMin}|${currency}`);
+  if (amountFor !== `${nextMin}|${currency}`) {
+    setAmountFor(`${nextMin}|${currency}`);
     setAmount(toMajor(nextMin, currency));
-  }, [nextMin, currency]);
+  }
 
   const command = useCallback(
     async (command: LiveCommand, extra: Record<string, unknown> = {}) => post("/commands", { command, ...extra }),

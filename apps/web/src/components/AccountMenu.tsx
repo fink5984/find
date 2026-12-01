@@ -24,7 +24,12 @@ export function AccountMenu({ me, locale, managementUrl }: { me: MeDto; locale: 
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const pathname = usePathname();
-  useEffect(() => setOpen(false), [pathname]);
+  // Close the menu on navigation (state adjusted during render, not in an effect).
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setOpen(false);
+  }
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {

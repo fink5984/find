@@ -6,7 +6,7 @@ import { useFavorites as useSharedFavorites } from "@/components/favorites";
  * engine events are applied in order to the current lot, anything else (gap, session event,
  * reconnect) reloads the snapshot. Nothing financial is ever computed in the browser.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { LiveRoomDto, PublicAuctionEventDto, StaffLiveSessionDto } from "@find/contracts";
 import { openEventStream, type StreamStatus } from "@/lib/event-stream";
 import { applyEngineEvent, classifyLiveEvent, liveClientId, newerRoom } from "@/lib/live-sync";
@@ -25,7 +25,10 @@ export function useLiveRoom(opts: { snapshotUrl: string; streamUrl: string; head
   const [error, setError] = useState<number | null>(null);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const signal = useRef(opts.onSignal);
-  signal.current = opts.onSignal;
+  // Keep the latest callback without re-subscribing the stream (ref written in an effect, not during render).
+  useEffect(() => {
+    signal.current = opts.onSignal;
+  });
   const headersKey = JSON.stringify(opts.headers ?? {});
 
   const set = useCallback((next: LiveRoomDto) => {
@@ -120,10 +123,11 @@ export function useStaffLive(base: string) {
   }, [reload]);
 
   useEffect(() => {
-    void reload();
+    const first = setTimeout(() => void reload(), 0);
     const stop = openEventStream(`${base}/stream`, { onStatus: setConn, onReconnected: () => void reload(), onMessage: () => schedule() });
     const poll = setInterval(() => void reload(), 10_000);
     return () => {
+      clearTimeout(first);
       stop();
       clearInterval(poll);
       if (timer.current) clearTimeout(timer.current);
@@ -185,15 +189,21 @@ export function useFavorites(key: string) {
 
 /** Optional notification tone (WebAudio), separate from the auctioneer's audio. */
 export function useNotificationSound() {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    setOn(window.localStorage.getItem("find:live-sounds") === "on");
-  }, []);
-  const toggle = () =>
-    setOn((v) => {
-      window.localStorage.setItem("find:live-sounds", v ? "off" : "on");
-      return !v;
-    });
+  // Stored preference read on the client only (server snapshot: off).
+  const stored = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("storage", cb);
+      return () => window.removeEventListener("storage", cb);
+    },
+    () => window.localStorage.getItem("find:live-sounds") === "on",
+    () => false,
+  );
+  const [override, setOverride] = useState<boolean | null>(null);
+  const on = override ?? stored;
+  const toggle = () => {
+    window.localStorage.setItem("find:live-sounds", on ? "off" : "on");
+    setOverride(!on);
+  };
   const play = useCallback(() => {
     if (!on || typeof window === "undefined") return;
     try {

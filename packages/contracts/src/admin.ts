@@ -398,3 +398,45 @@ export interface HouseProfileExtraDto {
 }
 
 export type { PlatformPermission, PlatformRole };
+
+/* ------------------------------------------------------------------ */
+/* Phase 04.6 — broadcast service administration                       */
+/* ------------------------------------------------------------------ */
+
+export interface AdminBroadcastRowDto {
+  id: string;
+  house: { slug: string; name: string };
+  auction: { slug: string; title: string };
+  status: string;
+  publisherMode: "BROWSER" | "INGRESS";
+  startedAt: string | null;
+  endedAt: string | null;
+  /** Seconds between start and end (or now); null when never live. */
+  durationSeconds: number | null;
+  /** Last measured provider viewer count (? 60 s old); null when not measured. */
+  viewers: number | null;
+  /** RECONNECTING / OFFLINE transitions recorded for this broadcast session. */
+  interruptions: number;
+}
+
+export interface AdminBroadcastUsageDto {
+  house: { slug: string; name: string };
+  /** Measured, from provider samples in the window. */
+  broadcastMinutes: number;
+  viewerMinutes: number;
+  peakViewers: number;
+  broadcasts: number;
+}
+
+export interface AdminBroadcastsDto {
+  provider: "livekit" | "disabled";
+  configured: boolean;
+  /** Configuration state only — never values. */
+  config: { url: boolean; publicUrl: boolean; apiKey: boolean; apiSecret: boolean; ingressEnabled: boolean; recordingEnabled: boolean; roomPrefix: string };
+  connection: { ok: boolean; code: string } | null;
+  active: AdminBroadcastRowDto[];
+  history: AdminBroadcastRowDto[];
+  /** Last 30 days. */
+  usage: AdminBroadcastUsageDto[];
+  usageWindowDays: number;
+}

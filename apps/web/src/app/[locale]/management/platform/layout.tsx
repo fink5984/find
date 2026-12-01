@@ -29,6 +29,8 @@ export default async function AdminLayout({ children, params }: { children: Reac
     { href: `${base}/pricing`, label: n.pricing, ok: can("platform.pricing") },
     { href: `${base}/content`, label: n.content, ok: can("platform.content") },
     { href: `${base}/integrations`, label: n.integrations, ok: can("platform.system") },
+    { href: `${base}/broadcasts`, label: t.mg.broadcasts.nav, ok: can("platform.system") },
+    { href: `${base}/broadcasts`, label: t.mg.broadcasts.nav, ok: can("platform.system") },
     { href: `${base}/health`, label: n.health, ok: can("platform.system") },
     { href: `${base}/audit`, label: n.audit, ok: can("platform.audit") },
     { href: `${base}/security`, label: n.security, ok: can("platform.users") },

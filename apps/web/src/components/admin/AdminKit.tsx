@@ -239,7 +239,11 @@ export function SettingsEditor({ locale, url, historyUrl, groups, refs, extra }:
     setDraft({});
   }, [url]);
   useEffect(() => {
-    void load().catch((e: unknown) => setMsg({ tone: "error", text: errorText(t, e) }));
+    // Deferred to a callback: state is only set when the request settles (no synchronous setState in the effect).
+    const id = window.setTimeout(() => {
+      void load().catch((e: unknown) => setMsg({ tone: "error", text: errorText(t, e) }));
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [load, t]);
 
   const save = async (changes: { key: string; value?: SettingValue; reset?: boolean; expectedVersion: number }[]) => {

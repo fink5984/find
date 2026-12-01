@@ -69,10 +69,10 @@ export function VideoPlayer({ t, broadcast, fetchToken, startMuted = false, stic
       .on(RoomEvent.TrackUnsubscribed, onUntrack)
       .on(RoomEvent.AudioPlaybackStatusChanged, () => setAudioBlocked(!room.canPlaybackAudio))
       .on(RoomEvent.ConnectionStateChanged, (state: ConnectionState) => {
+        if (state === ConnectionState.Connecting) setLocal("connecting");
         if (state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting) setLocal("reconnecting");
         if (state === ConnectionState.Disconnected && !cancelled) setLocal("offline");
       });
-    setLocal("connecting");
     void (async () => {
       try {
         const token = await fetchToken();

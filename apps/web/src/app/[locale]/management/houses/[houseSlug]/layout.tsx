@@ -28,6 +28,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
     { href: ws.section(locale, houseSlug, "auctions"), label: t.ws.nav.auctions },
     { href: ws.section(locale, houseSlug, "catalogs"), label: t.ws.nav.catalogs },
     ...(can("bidders.view") ? [{ href: ws.section(locale, houseSlug, "bidders"), label: t.ws.nav.bidders, count: dash.counts.pendingRegistrations }] : []),
+    ...(can("bidders.view") ? [{ href: ws.section(locale, houseSlug, "inquiries"), label: t.mg.inquiries.nav }] : []),
     ...(can("live.view") || can("auction.operate") ? [{ href: ws.section(locale, houseSlug, "live"), label: t.live.nav }] : []),
     ...(can("catalog.view") ? [{ href: ws.section(locale, houseSlug, "results"), label: t.adm.ws.results }] : []),
     ...(can("team.view") ? [{ href: ws.section(locale, houseSlug, "team"), label: t.ws.nav.team }] : []),

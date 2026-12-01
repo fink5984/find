@@ -28,7 +28,7 @@ import { verifyInvariants } from "../modules/auction-engine/application/invarian
 import { uuidv7 } from "../modules/auction-engine/infrastructure/ids.js";
 import { BroadcastService } from "../modules/live/application/broadcast.service.js";
 import { LiveCommandService } from "../modules/live/application/live-commands.service.js";
-import { LiveQueries, type SessionInfo } from "../modules/live/application/live-queries.service.js";
+import { LiveQueries } from "../modules/live/application/live-queries.service.js";
 import { LiveSessionService } from "../modules/live/application/live-session.service.js";
 import { LiveStaffView } from "../modules/live/application/live-staff-view.service.js";
 

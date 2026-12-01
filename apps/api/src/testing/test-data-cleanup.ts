@@ -25,6 +25,9 @@ export async function removeTestData(prisma: PrismaClient, databaseUrl: string):
         // maintenance-purge flag is set for this transaction (test database only).
         await tx.$executeRawUnsafe("SET LOCAL find.maintenance_purge = 'on'");
         for (const table of [
+          // Phase 04.6 rows that reference test houses / their lots.
+          "lot_inquiry",
+          "broadcast_usage_sample",
           // Package 04 live studio rows (children first).
           "live_session_event",
           "broadcast_access_grant",

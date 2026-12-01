@@ -73,7 +73,7 @@ export class NotificationProjector {
         where: { ...this.after(c), eventType: { in: [...ENGINE_TYPES] } },
         orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
         take: BATCH,
-        select: { id: true, eventType: true, occurredAt: true, auctionId: true, houseId: true, lotId: true, subjectBidderId: true, publicPayload: true, privatePayload: true },
+        select: { id: true, eventType: true, occurredAt: true, sequence: true, auctionId: true, houseId: true, lotId: true, subjectBidderId: true, publicPayload: true, privatePayload: true },
       });
       if (!events.length) return { processed: 0, created: 0 };
       const items: NotifyInput[] = [];
@@ -98,7 +98,7 @@ export class NotificationProjector {
 
   private async fromEngineEvent(
     tx: Tx,
-    e: { id: string; eventType: string; auctionId: string; houseId: string; lotId: string | null; subjectBidderId: string | null; publicPayload: Prisma.JsonValue; privatePayload: Prisma.JsonValue },
+    e: { id: string; eventType: string; sequence: bigint; auctionId: string; houseId: string; lotId: string | null; subjectBidderId: string | null; publicPayload: Prisma.JsonValue; privatePayload: Prisma.JsonValue },
     ctx: Awaited<ReturnType<NotificationProjector["context"]>>,
   ): Promise<NotifyInput[]> {
     const a = ctx.auctions.get(e.auctionId);
@@ -117,10 +117,16 @@ export class NotificationProjector {
       case "LeadingBidderChanged": {
         const price = pub.lot?.currentPrice ?? undefined;
         const out = one(priv.previousLeaderBidderId, "OUTBID", `outbid:${e.id}`, price ? { amount: price } : {});
+
         // "Leading again" only for a bidder who had been outbid on this lot before.
         let again: NotifyInput[] = [];
         if (priv.leaderBidderId && e.lotId) {
-          const wasOutbid = await tx.notification.findFirst({ where: { userId: priv.leaderBidderId, lotId: e.lotId, type: "OUTBID" }, select: { id: true } });
+          // Deterministic and replay-safe: decided from the lot's own event history before this event.
+          const prior = await tx.$queryRaw<{ n: bigint }[]>`
+            SELECT count(*) AS n FROM auction_event
+             WHERE lot_id = ${e.lotId}::uuid AND event_type = 'LeadingBidderChanged' AND sequence < ${e.sequence}
+               AND private_payload->>'previousLeaderBidderId' = ${priv.leaderBidderId}`;
+          const wasOutbid = Number(prior[0]?.n ?? 0n) > 0;
           if (wasOutbid) again = one(priv.leaderBidderId, "LEADING_AGAIN", `lead:${e.id}`, price ? { amount: price } : {});
         }
         return [...out, ...again];
